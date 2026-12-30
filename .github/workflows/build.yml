@@ -1,0 +1,46 @@
+# Her gönderimde uygulamayı derler ve test eder.
+# Resources/Info.plist içindeki sürüm henüz yayınlanmadıysa DMG'yi Sürümler sayfasına koyar.
+name: Derle ve yayınla
+
+on:
+  push:
+    branches: [main]
+    paths-ignore: ["README.md"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: yayin
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: macos-26
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Derle
+        run: ./build.sh dmg
+
+      - name: Test et
+        run: |
+          codesign --verify --deep --strict "build/Uyy Çentuğum!.app"
+          "build/Uyy Çentuğum!.app/Contents/MacOS/Centik" --selftest
+
+      - name: Yeni sürümse yayınla
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          V=$(plutil -extract CFBundleShortVersionString raw Resources/Info.plist)
+          if gh release view "v$V" > /dev/null 2>&1; then
+            echo "v$V zaten yayında, yeni sürüm çıkarılmadı." | tee -a "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          DMG="$RUNNER_TEMP/Uyy.Centugum.dmg"
+          cp "build/Uyy Çentuğum!.dmg" "$DMG"
+          if [[ -f "notes/$V.md" ]]; then NOTES=(--notes-file "notes/$V.md"); else NOTES=(--generate-notes); fi
+          gh release create "v$V" "$DMG" --target "$GITHUB_SHA" --title "$V" "${NOTES[@]}"
+          echo "v$V yayınlandı." | tee -a "$GITHUB_STEP_SUMMARY"
