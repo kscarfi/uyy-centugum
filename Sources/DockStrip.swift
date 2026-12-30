@@ -1,0 +1,450 @@
+import SwiftUI
+import UniformTypeIdentifiers
+
+/// Screens that take the place of the tabs for a while.
+enum AddKind: Hashable { case tabs, whatsapp, rename(String), search, note, snippet(UUID?), space(String?), selection }
+
+struct PinIcon: View {
+    let pin: Pin
+    let size: CGFloat
+    @ObservedObject private var dock = Dock.shared
+    var body: some View {
+        switch pin.kind {
+        case .app:
+            Image(nsImage: dock.icon(pin) ?? NSImage()).resizable().interpolation(.high).frame(width: size, height: size).opacity(dock.missing(pin) ? 0.35 : 1)
+        case .tab:
+            // Same optical size as an app icon, which has a margin of its own.
+            badged(tile { if let i = dock.icon(pin) { Image(nsImage: i).resizable().interpolation(.high).aspectRatio(contentMode: .fit).padding(i.size.width < 64 ? size * 0.16 : 0) } else { letter } })
+        case .whatsapp:
+            ZStack(alignment: .bottomTrailing) {
+                Circle().fill(LinearGradient(colors: [Color(white: 0.72), Color(white: 0.5)], startPoint: .top, endPoint: .bottom))
+                    .overlay(letter).frame(width: size * 0.82, height: size * 0.82).frame(width: size, height: size)
+                Image(systemName: "message.fill").font(.system(size: size * 0.2, weight: .bold)).foregroundStyle(.white)
+                    .frame(width: size * 0.38, height: size * 0.38).background(Circle().fill(Color(red: 0.13, green: 0.68, blue: 0.33)))
+            }
+            .frame(width: size, height: size)
+        case .space:
+            let r = RoundedRectangle(cornerRadius: size * 0.19, style: .continuous)
+            ZStack { r.fill(Color.indigo.gradient); Image(systemName: "rectangle.3.group.fill").font(.system(size: size * 0.32, weight: .medium)).foregroundStyle(.white)
+                letterBadge }
+                .frame(width: size * 0.82, height: size * 0.82).frame(width: size, height: size)
+        }
+    }
+    @ViewBuilder private var letterBadge: some View {
+        if Settings.shared.pins.filter({ $0.kind == .space }).count > 1 {
+            Text(initials).font(.system(size: size * 0.22, weight: .bold, design: .rounded)).foregroundStyle(.white).frame(width: size * 0.34, height: size * 0.34)
+                .background(Circle().fill(Color.blue)).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomTrailing).offset(x: size * 0.07, y: size * 0.07)
+        }
+    }
+    /// Two pages of one site look alike, so each gets its initial.
+    private func badged<C: View>(_ c: C) -> some View {
+        let host = URL(string: pin.target)?.host()
+        let twins = dock.icon(pin) != nil && Settings.shared.pins.filter { $0.kind == .tab && URL(string: $0.target)?.host() == host }.count > 1
+        return c.overlay(alignment: .bottomTrailing) {
+            if twins {
+                Text(initials).font(.system(size: size * 0.22, weight: .bold, design: .rounded)).foregroundStyle(.white)
+                    .frame(width: size * 0.36, height: size * 0.36).background(Circle().fill(Color.blue))
+            }
+        }
+    }
+    private var letter: some View {
+        Text(initials).font(.system(size: size * 0.34, weight: .semibold, design: .rounded)).foregroundStyle(.white)
+    }
+    private var initials: String {
+        let w = pin.name.split(separator: " ").compactMap(\.first).filter { $0.isLetter || $0.isNumber }
+        return String(w.prefix(pin.kind == .whatsapp ? 2 : 1)).uppercased()
+    }
+    private func tile<C: View>(@ViewBuilder _ c: () -> C) -> some View {
+        let r = RoundedRectangle(cornerRadius: size * 0.19, style: .continuous)
+        return ZStack { r.fill(dock.icon(pin) == nil ? AnyShapeStyle(Color.blue.gradient) : AnyShapeStyle(Color.white)); c() }
+            .clipShape(r).frame(width: size * 0.82, height: size * 0.82).frame(width: size, height: size)
+    }
+}
+
+/// Where each icon goes, with the Dock's magnification around the pointer.
+struct DockLayout {
+    let count: Int, width: CGFloat
+    static let plus: CGFloat = 46
+    var slot: CGFloat { min(48, (width - Self.plus - 24) / CGFloat(max(count, 1))) }
+    var bar: CGFloat { slot * CGFloat(count) + Self.plus + 16 }
+    var start: CGFloat { (width - bar) / 2 + 8 }
+
+    func index(at x: CGFloat) -> Int { min(count - 1, max(0, Int((x - start) / slot))) }
+    func gap(at x: CGFloat) -> Int { min(count, max(0, Int(((x - start) / slot).rounded()))) }
+
+    func place(_ i: Int, pointer: CGFloat?) -> (x: CGFloat, scale: CGFloat) {
+        let base = start + (CGFloat(i) + 0.5) * slot
+        guard let p = pointer else { return (base, 1) }
+        func scale(_ j: Int) -> CGFloat { let d = (start + (CGFloat(j) + 0.5) * slot - p) / 52; return 1 + 0.38 * exp(-d * d) }
+        // Icons spread away from the pointer; what is under it stays put.
+        var shift: CGFloat = 0
+        for j in 0..<count {
+            let extra = (scale(j) - 1) * slot
+            let part = min(1, max(0, (p - start) / slot - CGFloat(j))) // share of j's growth left of the pointer
+            if j < i { shift += extra } else if j == i { shift += extra / 2 }
+            shift -= extra * part
+        }
+        return (base + shift, scale(i))
+    }
+}
+
+extension DockLayout {
+    /// The bar grows with the icons, as the Dock does.
+    func edges(pointer: CGFloat?) -> (left: CGFloat, right: CGFloat) {
+        guard count > 0, pointer != nil else { return (start - 8, start - 8 + bar) }
+        let a = place(0, pointer: pointer), z = place(count - 1, pointer: pointer)
+        return (max(0, a.x - a.scale * slot / 2 - 8), min(width, z.x + z.scale * slot / 2 + Self.plus + 8))
+    }
+}
+
+struct DockStrip: View {
+    @ObservedObject var model: NotchModel
+    let highlight: Bool
+    @ObservedObject private var settings = Settings.shared
+    @ObservedObject private var dock = Dock.shared
+    @State private var pointer: CGFloat?
+    @State private var lifted: String? // being dragged by the user
+    @State private var leaving = false
+    @State private var hovered: String?
+    @State private var gap: Int? // where something dragged in would land
+    @State private var receiver: String? // app that would open the dragged files
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    private let barHeight: CGFloat = 54
+    #if DEV
+    static var sample: (pointer: CGFloat?, adding: AddKind?) = (nil, nil)
+    #endif
+
+    var body: some View {
+        GeometryReader { g in
+            let shown = settings.pins.filter { !(leaving && $0.id == lifted) }
+            let slots = Dictionary(uniqueKeysWithValues: shown.enumerated().map { ($1.id, $0) })
+            let layout = DockLayout(count: shown.count + (gap == nil ? 0 : 1), width: g.size.width)
+            let baseline = g.size.height
+            let lens = reduceMotion || lifted != nil || gap != nil ? nil : pointer
+            let edge = layout.edges(pointer: lens)
+            ZStack(alignment: .topLeading) {
+                RoundedRectangle(cornerRadius: Theme.radius + 2, style: .continuous).fill(gap != nil || highlight ? AnyShapeStyle(Color.accentColor.opacity(0.45)) : AnyShapeStyle(Theme.card))
+                    .frame(width: edge.right - edge.left, height: barHeight)
+                    .position(x: (edge.left + edge.right) / 2, y: baseline - barHeight / 2)
+                // The tile being dragged out stays, unseen, because it owns the drag.
+                ForEach(settings.pins) { p in
+                    let i = slots[p.id] ?? 0
+                    let at = layout.place(gap.map { i >= $0 ? i + 1 : i } ?? i, pointer: lens)
+                    let icon = min(40, layout.slot * 0.86)
+                    tile(p, index: i, icon: icon, scale: at.scale, layout: layout, height: g.size.height)
+                        .frame(width: layout.slot * at.scale, height: barHeight + 14, alignment: .bottom)
+                        .position(x: at.x, y: baseline - (barHeight + 14) / 2)
+                        .zIndex(at.scale)
+                        .transition(reduceMotion ? .opacity : .pop)
+                }
+                addButton.position(x: edge.right - DockLayout.plus / 2 - 2, y: baseline - barHeight / 2)
+                Rectangle().fill(.white.opacity(0.18)).frame(width: 1, height: 28).position(x: edge.right - DockLayout.plus - 2, y: baseline - barHeight / 2)
+                if shown.isEmpty, gap == nil {
+                    Text("Uygulama, sekme ya da sohbet ekle").font(.callout).foregroundStyle(Theme.secondary).fixedSize()
+                        .position(x: g.size.width / 2, y: baseline - barHeight - 8)
+                }
+            }
+            .contentShape(Rectangle())
+            .onChange(of: pointer.flatMap { x in lifted == nil && x > layout.start && x < layout.start + layout.slot * CGFloat(shown.count) && !shown.isEmpty ? shown[layout.index(at: x)].id : nil }) { _, id in
+                hovered = id
+                guard let id, let p = shown.first(where: { $0.id == id }), p.path != nil, p.path == Chrome.url?.path else { return }
+                let x = Metrics.margin + layout.start + (CGFloat(layout.index(at: pointer ?? 0)) + 0.5) * layout.slot
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) { if hovered == id, lifted == nil { ChromeTabsList.hover(x: x, model: model) } }
+            }
+            .onContinuousHover(coordinateSpace: .named("dock")) { phase in
+                switch phase {
+                case .active(let p): let inside = p.y > 10; withAnimation(.spring(duration: pointer == nil ? 0.25 : 0.08, bounce: 0)) { pointer = inside ? p.x : nil }
+                case .ended: withAnimation(.spring(duration: 0.3, bounce: 0.1)) { pointer = nil }
+                }
+            }
+            .onDrop(of: [.fileURL, .url], delegate: DropIn(layout: DockLayout(count: settings.pins.count, width: g.size.width), gap: $gap, receiver: $receiver))
+        }
+        .coordinateSpace(name: "dock")
+        #if DEV
+        .onReceive(NotificationCenter.default.publisher(for: .init("sample"))) { _ in pointer = Self.sample.pointer; model.adding = Self.sample.adding }
+        #endif
+        .animation(reduceMotion ? Motion.calm : .spring(duration: 0.32, bounce: 0.22), value: settings.pins)
+        .animation(reduceMotion ? Motion.calm : .spring(duration: 0.32, bounce: 0.22), value: leaving)
+        .animation(reduceMotion ? Motion.calm : .spring(duration: 0.28, bounce: 0.2), value: gap)
+    }
+
+    private func tile(_ p: Pin, index: Int, icon: CGFloat, scale: CGFloat, layout: DockLayout, height: CGFloat) -> some View {
+        let running = dock.isRunning(p)
+        let named = pointer.map { lifted == nil && layout.index(at: $0) == index && $0 > layout.start && $0 < layout.start + layout.slot * CGFloat(layout.count) } ?? false
+        return Button { activate(p) } label: {
+            TileLabel(pin: p, icon: icon, scale: scale, running: running, receiving: receiver == p.id, barHeight: barHeight)
+        }
+        .buttonStyle(.press)
+        .modifier(Bounce(on: dock.bouncing == p.id && !reduceMotion))
+        .overlay(alignment: .top) { if named { NameBubble(text: dock.missing(p) ? "\(p.name) bulunamadı" : p.name) } }
+        .opacity(lifted == p.id ? 0 : 1)
+        .accessibilityLabel(p.name)
+        .accessibilityValue(running ? "çalışıyor" : "")
+        .accessibilityAction(named: "Sola taşı") { settings.move(p, by: -1) }
+        .accessibilityAction(named: "Sağa taşı") { settings.move(p, by: 1) }
+        .accessibilityAction(named: "Kaldır") { settings.remove(p) }
+        .simultaneousGesture(lift(p, layout: layout, height: height))
+        .contextMenu { menu(p) }
+    }
+
+    private func lift(_ p: Pin, layout: DockLayout, height: CGFloat) -> some Gesture {
+        DragGesture(minimumDistance: 4, coordinateSpace: .named("dock"))
+            .onChanged { v in
+                if lifted == nil { lifted = p.id }
+                let out = v.location.y < -34 || v.location.y > height + 34
+                if out != leaving { leaving = out }
+                DragGhost.shared.move(p, removing: out)
+                if !out { settings.move(p, to: layout.index(at: v.location.x)) }
+            }
+            .onEnded { _ in
+                DragGhost.shared.end(poof: leaving)
+                if leaving { settings.remove(p) }
+                leaving = false
+                DispatchQueue.main.async { lifted = nil } // after the button has ignored the release
+            }
+    }
+
+    @ViewBuilder private func menu(_ p: Pin) -> some View {
+        Button("Aç") { activate(p) }
+        if p.kind == .app {
+            Button("Başka Uygulamayla Değiştir…") { settings.replace(p) }
+            Button("Finder'da Göster") { NSWorkspace.shared.activateFileViewerSelecting([URL(fileURLWithPath: p.target)]) }
+        }
+        if p.kind == .tab { Button("Adresi Kopyala") { NSPasteboard.general.clearContents(); NSPasteboard.general.setString(p.target, forType: .string) } }
+        if p.kind == .space { Button("Şu Anki Düzenle Güncelle…") { model.adding = .space(p.target) } }
+        Button("Yeniden Adlandır…") { model.adding = .rename(p.id) }
+        Divider()
+        Button("Sola Taşı") { settings.move(p, by: -1) }.disabled(settings.pins.first?.id == p.id)
+        Button("Sağa Taşı") { settings.move(p, by: 1) }.disabled(settings.pins.last?.id == p.id)
+        Divider()
+        Button("Şeritten Kaldır") { settings.remove(p) }
+    }
+
+    private func activate(_ p: Pin) {
+        guard lifted == nil else { return }
+        if dock.missing(p) { settings.replace(p); return }
+        let cold = !dock.isRunning(p)
+        dock.open(p)
+        model.dismiss(after: cold && !reduceMotion ? 0.45 : 0.05)
+    }
+
+    private var addButton: some View {
+        Menu {
+            Button { Notches.shared.pickApps(multiple: true) { settings.addApps($0) } } label: { Label("Uygulama…", systemImage: "app") }
+            Button { model.adding = .tabs } label: { Label("Açık Chrome Sekmesi…", systemImage: "macwindow") }.disabled(Chrome.url == nil)
+            Button { model.adding = .whatsapp } label: { Label("WhatsApp Sohbeti…", systemImage: "message") }
+            Button { model.adding = .space(nil) } label: { Label("Çalışma Alanı…", systemImage: "rectangle.3.group") }
+        } label: {
+            Image(systemName: "plus").font(.system(size: 15, weight: .medium))
+        }
+        .menuStyle(.borderlessButton).menuIndicator(.hidden).fixedSize().frame(width: 40, height: 40).contentShape(Rectangle())
+        .help("Şeride ekle").accessibilityLabel("Şeride ekle")
+    }
+}
+
+private struct TileLabel: View {
+    let pin: Pin, icon: CGFloat, scale: CGFloat, running: Bool, receiving: Bool, barHeight: CGFloat
+    var body: some View {
+        PinIcon(pin: pin, size: icon).scaleEffect(scale, anchor: .bottom)
+            .frame(maxWidth: .infinity).padding(.bottom, 9)
+            .background(alignment: .bottom) {
+                if receiving { RoundedRectangle(cornerRadius: 12, style: .continuous).fill(Color.accentColor.opacity(0.6)).frame(height: barHeight - 6).padding(.bottom, 3) }
+            }
+            .overlay(alignment: .bottom) { if running { Circle().fill(.white.opacity(0.75)).frame(width: 4, height: 4).padding(.bottom, 3) } }
+            .contentShape(Rectangle())
+    }
+}
+
+private struct NameBubble: View {
+    let text: String
+    var body: some View {
+        Text(text).font(.callout.weight(.medium)).lineLimit(1).frame(maxWidth: 220).fixedSize()
+            .padding(.horizontal, 9).padding(.vertical, 3)
+            .background(Capsule().fill(Color(white: 0.22))).overlay(Capsule().strokeBorder(.white.opacity(0.12)))
+            .offset(y: -25).allowsHitTesting(false).transition(.opacity.animation(.easeOut(duration: 0.12)))
+    }
+}
+
+private struct Bounce: ViewModifier {
+    let on: Bool
+    @State private var lift: CGFloat = 0
+    func body(content: Content) -> some View {
+        content.offset(y: lift).onChange(of: on) {
+            guard on else { return }
+            withAnimation(.easeOut(duration: 0.18)) { lift = -14 }
+            withAnimation(.bouncy(duration: 0.3).delay(0.18)) { lift = 0 }
+        }
+    }
+}
+
+/// Drops from outside: apps and links make room for themselves, files open in the app under them.
+private struct DropIn: DropDelegate {
+    let layout: DockLayout
+    @Binding var gap: Int?
+    @Binding var receiver: String?
+    private var adds: Bool { DragFiles.onlyApps || DragFiles.link != nil }
+
+    func dropEntered(info: DropInfo) { update(info) }
+    func dropUpdated(info: DropInfo) -> DropProposal? { update(info); return .init(operation: gap == nil && receiver == nil ? .cancel : .copy) }
+    func dropExited(info: DropInfo) { gap = nil; receiver = nil }
+    private func update(_ i: DropInfo) {
+        if gap != nil || adds { let n = layout.gap(at: i.location.x); if gap != n { gap = n }; return }
+        let pins = Settings.shared.pins
+        guard !pins.isEmpty else { return }
+        let p = pins[layout.index(at: i.location.x)], r = p.kind == .app ? p.id : nil
+        if receiver != r { receiver = r }
+    }
+    func performDrop(info: DropInfo) -> Bool {
+        defer { gap = nil; receiver = nil }
+        if let g = gap { return DragFiles.drop(at: g) }
+        if let r = receiver, let p = Settings.shared.pins.first(where: { $0.id == r }) { Dock.shared.open(DragFiles.current(), with: p); return true }
+        return false
+    }
+}
+
+// MARK: Adding tabs and chats
+
+struct AddPane: View {
+    let kind: AddKind
+    @ObservedObject var model: NotchModel
+    @State private var tabs: [Chrome.Tab]?
+    @State private var failure: Chrome.Failure?
+    private var query: String { model.draftQuery }
+    private var name: String { model.draftName }
+    private var phone: String { model.draftPhone }
+    private func done() { model.adding = nil }
+    @AppStorage("whatsappViaApp") private var viaApp = false
+    @ObservedObject private var settings = Settings.shared
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            HStack(spacing: 8) {
+                IconButton(icon: "chevron.left", label: "Geri", action: done)
+                Text(title).font(.headline)
+                Spacer()
+                if kind == .tabs, tabs != nil { Field(label: "Sekmelerde ara", text: $model.draftQuery, icon: "magnifyingglass").frame(width: 220) }
+            }
+            switch kind {
+            case .tabs: chooser
+            case .whatsapp: chat
+            case .rename(let id): rename(id)
+            default: EmptyView()
+            }
+        }
+        .onChange(of: kind, initial: true) {
+            if kind == .tabs { load() }
+            if case .rename(let id) = kind { model.draftName = settings.pins.first { $0.id == id }?.name ?? "" }
+        }
+    }
+
+    private var title: String {
+        switch kind {
+        case .tabs: "Chrome Sekmesi Sabitle"
+        case .whatsapp: "WhatsApp Sohbeti Sabitle"
+        case .rename: "Yeniden Adlandır"
+        default: ""
+        }
+    }
+
+    private func rename(_ id: String) -> some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Labeled("Ad") { Field(label: "Ad", text: $model.draftName) }.frame(width: 320)
+            Spacer(minLength: 0)
+            HStack {
+                Spacer()
+                Button("Kaydet") { settings.rename(id, to: name); done() }.buttonStyle(PillButton(prominent: true)).disabled(name.trimmingCharacters(in: .whitespaces).isEmpty).keyboardShortcut(.defaultAction)
+            }
+        }
+    }
+
+    private static let appInstalled = URL(string: "whatsapp://send").flatMap { NSWorkspace.shared.urlForApplication(toOpen: $0) } != nil
+
+    private func load() {
+        failure = nil
+        Chrome.tabs { r in
+            switch r {
+            case .success(let t): tabs = t
+            case .failure(let f): failure = f
+            }
+        }
+    }
+
+    @ViewBuilder private var chooser: some View {
+        if let failure {
+            switch failure {
+            case .notRunning: Empty(icon: "macwindow", title: "Chrome açık değil", detail: "Sabitlemek istediğin sekmeyi açıp tekrar dene.") { Button("Tekrar Dene") { load() }.buttonStyle(PillButton()) }
+            case .denied: Empty(icon: "hand.raised", title: "Chrome izni gerekiyor", detail: "Sekmeleri görebilmek için Otomasyon'da Google Chrome'u aç.") { Button("Ayarları Aç") { Chrome.openPermission(); model.dismiss() }.buttonStyle(PillButton(prominent: true)) }
+            case .other: Empty(icon: "exclamationmark.triangle", title: "Sekmeler okunamadı", detail: "Chrome yanıt vermedi.") { Button("Tekrar Dene") { load() }.buttonStyle(PillButton()) }
+            }
+        } else if let tabs {
+            let hits = query.isEmpty ? tabs : tabs.filter { $0.title.localizedStandardContains(query) || $0.url.localizedStandardContains(query) }
+            if hits.isEmpty { Empty(icon: "macwindow", title: "Sekme bulunamadı", detail: query.isEmpty ? "Chrome'da açık bir web sayfası yok." : "“\(query)” ile eşleşen açık sekme yok.") }
+            else {
+                ScrollView {
+                    LazyVStack(spacing: 2) {
+                        ForEach(hits) { t in
+                            if let p = Pin.tab(t.url, title: t.title, chromeID: t.id) {
+                                Row(pin: p, detail: URL(string: t.url)?.host() ?? "", added: settings.pins.contains { $0.id == p.id }) { settings.add([p]); done() }
+                            }
+                        }
+                    }
+                    .padding(.bottom, 14)
+                }
+                .modifier(FadingScroll())
+            }
+        } else {
+            ProgressView().controlSize(.small).frame(maxWidth: .infinity, maxHeight: .infinity)
+        }
+    }
+
+    private var chat: some View {
+        let pin = Pin.whatsapp(name: name, phone: phone, viaApp: viaApp && Self.appInstalled)
+        return VStack(alignment: .leading, spacing: 10) {
+            HStack(spacing: 10) {
+                Labeled("Ad") { Field(label: "Ayşe", text: $model.draftName) }
+                Labeled("Telefon") { Field(label: "0532 000 00 00", text: $model.draftPhone) }
+            }
+            if Self.appInstalled {
+                HStack(spacing: 8) {
+                    Text("Şurada aç").font(.callout.weight(.medium)).foregroundStyle(Theme.secondary)
+                    Choice(options: [("WhatsApp Web", false), ("WhatsApp uygulaması", true)], value: $viaApp)
+                }
+            }
+            Text(!phone.isEmpty && pin == nil ? "Numara eksik görünüyor. Yurt dışı numaralarını + ile yaz."
+                 : "Kişilerle olan sohbetler sabitlenebilir. Grupların numarası olmadığı için WhatsApp buna izin vermiyor.")
+                .font(.callout).foregroundStyle(!phone.isEmpty && pin == nil ? Theme.warn : Theme.secondary)
+            Spacer(minLength: 0)
+            HStack {
+                Spacer()
+                Button("Sabitle") { if let pin { settings.add([pin]); done() } }.buttonStyle(PillButton(prominent: true)).disabled(pin == nil).keyboardShortcut(.defaultAction)
+            }
+        }
+    }
+
+    private struct Labeled<C: View>: View {
+        let label: String, content: C
+        init(_ l: String, @ViewBuilder _ c: () -> C) { label = l; content = c() }
+        var body: some View { VStack(alignment: .leading, spacing: 5) { Text(label).font(.callout.weight(.medium)).foregroundStyle(Theme.secondary); content } }
+    }
+
+    private struct Row: View {
+        let pin: Pin, detail: String, added: Bool
+        let add: () -> Void
+        @State private var hover = false
+        var body: some View {
+            Button(action: add) {
+                HStack(spacing: 8) {
+                    PinIcon(pin: pin, size: 24)
+                    Text(pin.name).lineLimit(1)
+                    Spacer(minLength: 8)
+                    Text(detail).font(.callout).foregroundStyle(Theme.secondary).lineLimit(1)
+                    Image(systemName: added ? "checkmark" : "plus.circle.fill").foregroundStyle(added ? Theme.secondary : .white).opacity(hover || added ? 1 : 0.5)
+                }
+                .font(.body).padding(.horizontal, 8).frame(height: 32)
+                .background(RoundedRectangle(cornerRadius: 9, style: .continuous).fill(hover ? Theme.card : .clear)).contentShape(Rectangle())
+            }
+            .buttonStyle(.plain).disabled(added).onHover { hover = $0 }.accessibilityLabel("\(pin.name) sekmesini sabitle")
+        }
+    }
+}

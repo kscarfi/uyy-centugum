@@ -49,6 +49,17 @@ Uygulama Apple Developer ID ile imzalanmadı. Bu yüzden macOS ilk açılışta 
 
 **Güncelleme:** Önce **Ayarlar > Genel > Çentuğum'dan Çık** ile uygulamayı kapat. Sonra yeni sürümü Uygulamalar'a sürükleyip **Değiştir**'i seç. Verilerin korunur.
 
+## Kaynaktan derleme
+
+Apple Silicon bir Mac'te Xcode Command Line Tools kuruluyken:
+
+```bash
+git clone https://github.com/kscarfi/uyy-centugum.git
+cd uyy-centugum
+./build.sh        # build/Uyy Çentuğum!.app
+./build.sh dmg    # ayrıca kurulum DMG'si
+```
+
 ## İzinler ve isteğe bağlı özellikler
 
 - **Erişilebilirlik:** Pencere yerleştirme, sıralı yapıştırma ve seçili metni Claude'a gönderme için gerekir. macOS bu izni her yeni sürümde tekrar isteyebilir.

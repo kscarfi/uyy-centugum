@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0"><dict>
+<key>CFBundleIdentifier</key><string>app.centik.Centik</string>
+<key>CFBundleName</key><string>Uyy Çentuğum!</string>
+<key>CFBundleDisplayName</key><string>Uyy Çentuğum!</string>
+<key>CFBundleExecutable</key><string>Centik</string>
+<key>CFBundleIconFile</key><string>AppIcon</string>
+<key>CFBundlePackageType</key><string>APPL</string>
+<key>CFBundleShortVersionString</key><string>2.2</string>
+<key>CFBundleVersion</key><string>5</string>
+<key>CFBundleDevelopmentRegion</key><string>tr</string>
+<key>CFBundleLocalizations</key><array><string>tr</string></array>
+<key>LSMinimumSystemVersion</key><string>14.0</string>
+<key>LSUIElement</key><true/>
+<key>NSHighResolutionCapable</key><true/>
+<key>NSBluetoothAlwaysUsageDescription</key><string>Uyy Çentuğum!, Bluetooth'u açıp kapatabilmek için bu izni ister.</string>
+<key>NSCalendarsFullAccessUsageDescription</key><string>Uyy Çentuğum!, bugünkü etkinliklerini gösterebilmek için takvimini okur.</string>
+<key>NSRemindersFullAccessUsageDescription</key><string>Uyy Çentuğum!, notlarını Anımsatıcılar'a ekleyebilmek için bu izni ister.</string>
+<key>NSDesktopFolderUsageDescription</key><string>Uyy Çentuğum!, yeni ekran görüntülerini Raf'ta gösterebilmek için Masaüstü'nü okur.</string>
+<key>NSAppleEventsUsageDescription</key><string>Uyy Çentuğum!, açık sekmelerini gösterip istediğine gidebilmek için Chrome'u denetler.</string>
+<key>CFBundleURLTypes</key><array><dict><key>CFBundleURLName</key><string>Uyy Çentuğum!</string><key>CFBundleURLSchemes</key><array><string>centik</string></array></dict></array>
+</dict></plist>

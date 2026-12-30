@@ -1,0 +1,716 @@
+import SwiftUI
+
+enum Theme {
+    static let secondary = Color.white.opacity(0.62)
+    static let card = Color.white.opacity(0.10)
+    static let cardHover = Color.white.opacity(0.16)
+    static let radius: CGFloat = 16 // concentric: panel corner minus margin
+    static let panelRadius: CGFloat = 32
+    static let warn = Color.orange
+    static let danger = Color(red: 1.0, green: 0.42, blue: 0.40)
+}
+
+enum Motion {
+    static var reduced: Bool { NSWorkspace.shared.accessibilityDisplayShouldReduceMotion }
+    private static func unless(_ a: Animation) -> Animation { reduced ? calm : a }
+    static var open: Animation { unless(.spring(duration: 0.46, bounce: 0.24)) }
+    static var close: Animation { unless(.spring(duration: 0.36, bounce: 0.08)) }
+    static var tab: Animation { unless(.spring(duration: 0.38, bounce: 0.14)) }
+    static var quick: Animation { unless(.snappy(duration: 0.2)) }
+    static var press: Animation { unless(.spring(duration: 0.25, bounce: 0.4)) }
+    static let calm = Animation.easeOut(duration: 0.15) // when Reduce Motion is on
+}
+
+/// Black shape hanging from the screen edge: small flares on top, continuous corners below.
+struct NotchShape: Shape {
+    var top: CGFloat, bottom: CGFloat
+    var animatableData: AnimatablePair<CGFloat, CGFloat> {
+        get { .init(top, bottom) }
+        set { top = newValue.first; bottom = newValue.second }
+    }
+    func path(in r: CGRect) -> Path {
+        let b = min(bottom, r.height / 2, r.width / 2)
+        var p = Path(roundedRect: CGRect(x: r.minX, y: r.minY - b * 2, width: r.width, height: r.height + b * 2), cornerRadius: b, style: .continuous)
+        guard top > 0 else { return p }
+        for (x, s) in [(r.minX, CGFloat(-1)), (r.maxX, 1)] {
+            // Both flares run the same way round as the body and overlap it, so no seam shows.
+            let outer = CGPoint(x: x + s * top, y: r.minY), low = CGPoint(x: x, y: r.minY + top), bend = CGPoint(x: x, y: r.minY)
+            let inTop = CGPoint(x: x - s * 2, y: r.minY), inLow = CGPoint(x: x - s * 2, y: r.minY + top)
+            if s > 0 { p.move(to: inTop); p.addLine(to: outer); p.addQuadCurve(to: low, control: bend); p.addLine(to: inLow) }
+            else { p.move(to: outer); p.addLine(to: inTop); p.addLine(to: inLow); p.addLine(to: low); p.addQuadCurve(to: outer, control: bend) }
+            p.closeSubpath()
+        }
+        return p
+    }
+}
+
+/// Content that sharpens into place, like the Dynamic Island's.
+private struct Focus: ViewModifier {
+    let blur: CGFloat, scale: CGFloat, opacity: Double, x: CGFloat
+    var anchor = UnitPoint.top
+    func body(content: Content) -> some View { content.scaleEffect(scale, anchor: anchor).offset(x: x).blur(radius: blur).opacity(opacity) }
+}
+extension AnyTransition {
+    static let island = AnyTransition.asymmetric(
+        insertion: .modifier(active: Focus(blur: 14, scale: 0.86, opacity: 0, x: 0), identity: Focus(blur: 0, scale: 1, opacity: 1, x: 0)),
+        removal: .modifier(active: Focus(blur: 10, scale: 0.9, opacity: 0, x: 0), identity: Focus(blur: 0, scale: 1, opacity: 1, x: 0)).animation(.easeOut(duration: 0.14)))
+    static func slide(_ d: CGFloat) -> AnyTransition {
+        .asymmetric(insertion: .modifier(active: Focus(blur: 8, scale: 0.97, opacity: 0, x: 46 * d, anchor: .center), identity: Focus(blur: 0, scale: 1, opacity: 1, x: 0, anchor: .center)),
+                    removal: .modifier(active: Focus(blur: 8, scale: 0.97, opacity: 0, x: -46 * d, anchor: .center), identity: Focus(blur: 0, scale: 1, opacity: 1, x: 0, anchor: .center)).animation(.easeOut(duration: 0.16)))
+    }
+    static var pop: AnyTransition { Motion.reduced ? .opacity : grow }
+    private static let grow = AnyTransition.modifier(active: Focus(blur: 4, scale: 0.6, opacity: 0, x: 0, anchor: .center), identity: Focus(blur: 0, scale: 1, opacity: 1, x: 0, anchor: .center))
+}
+
+struct NotchView: View {
+    @ObservedObject var model: NotchModel
+    @ObservedObject private var settings = Settings.shared
+    @ObservedObject private var media = Media.shared
+    @ObservedObject private var news = Activities.shared
+    @ObservedObject private var countdown = Countdown.shared
+    @ObservedObject private var meetings = Meetings.shared
+    @ObservedObject private var queue = PasteQueue.shared
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    private var live: Closed.Kind? {
+        if let a = news.current { return .news(a) }
+        if queue.active { return .queue(queue.items.count) }
+        guard settings.showWings else { return nil }
+        if let p = meetings.phase { return .meeting(p) }
+        if countdown.active { return .timer }
+        guard model.hasNotch else { return nil }
+        return media.track?.playing == true ? .music : nil
+    }
+    private var bar: CGFloat { model.hasNotch ? model.closedSize.height : 30 }
+    private var size: CGSize {
+        if model.open { return CGSize(width: Metrics.width, height: Metrics.height(model, dock: settings.showDock)) }
+        if model.peek { return CGSize(width: Metrics.peek.width, height: Metrics.peek.height + (model.hasNotch ? model.closedSize.height : 0)) }
+        var s = model.closedSize
+        if let live {
+            s.height = bar
+            s.width = model.hasNotch ? s.width + live.wing * 2 : max(live.wing * 2, 116)
+            if case .news(let a) = live { s.height += a.drop; if a.drop > 0 { s.width = max(s.width, 320) } }
+        }
+        if model.hinting { s.width += 14; s.height += 5 }
+        return s
+    }
+    private var corner: CGFloat {
+        if model.open { return Theme.panelRadius }
+        if model.peek { return 26 }
+        if case .news(let a)? = live, a.drop > 0 { return 22 }
+        return model.hasNotch || live != nil ? 11 : 3
+    }
+
+    var body: some View {
+        let shape = NotchShape(top: model.open ? 10 : model.hasNotch || live != nil ? 6 : 0, bottom: corner)
+        ZStack(alignment: .top) {
+            shape.fill(.black).shadow(color: .black.opacity(model.open ? 0.5 : 0), radius: 18, y: 8)
+            if model.open {
+                Panel(model: model)
+                    .frame(width: Metrics.width, height: size.height, alignment: .top)
+                    .transition(reduceMotion ? .opacity : .island)
+            } else if model.peek {
+                Peek(model: model).frame(width: Metrics.peek.width, height: size.height, alignment: .bottom).transition(reduceMotion ? .opacity : .island)
+            } else if let live {
+                Closed(kind: live, bar: bar, notch: model.closedSize.width, artwork: media.artwork)
+                    .transition(reduceMotion ? .opacity : .island)
+            }
+        }
+        .frame(width: size.width, height: size.height, alignment: .top)
+        .clipShape(RoomForShadow(open: model.open))
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+        .animation(reduceMotion ? Motion.calm : model.open ? Motion.open : Motion.close, value: model.open)
+        .animation(reduceMotion ? Motion.calm : model.peek ? Motion.open : Motion.close, value: model.peek)
+        .animation(reduceMotion ? Motion.calm : .spring(duration: 0.3, bounce: 0.4), value: model.hinting)
+        .animation(reduceMotion ? Motion.calm : Motion.open, value: live)
+        .animation(reduceMotion ? Motion.calm : Motion.close, value: settings.showDock)
+        .foregroundStyle(.white)
+        .environment(\.colorScheme, .dark)
+        .ignoresSafeArea()
+    }
+}
+
+private struct RoomForShadow: Shape {
+    let open: Bool
+    func path(in r: CGRect) -> Path { Path(CGRect(x: r.minX - Metrics.shadow, y: r.minY, width: r.width + Metrics.shadow * 2, height: r.height + (open ? Metrics.shadow : 0))) }
+}
+
+// MARK: Closed notch
+
+private struct Closed: View {
+    enum Kind: Equatable {
+        case music, timer, news(Activity), meeting(Meetings.Phase), queue(Int)
+        var wing: CGFloat {
+            switch self {
+            case .music: 38
+            case .timer, .meeting: 72
+            case .queue: 38
+            case .news(.power), .news(.level): 66
+            case .news: 38
+            }
+        }
+    }
+    let kind: Kind, bar: CGFloat, notch: CGFloat
+    let artwork: NSImage?
+    @ObservedObject private var countdown = Countdown.shared
+    @ObservedObject private var system = SystemControls.shared
+
+    var body: some View {
+        VStack(spacing: 0) {
+            HStack(spacing: 0) { leading; Spacer(minLength: 0); trailing }.padding(.horizontal, 11).frame(height: bar)
+            below
+        }
+        .accessibilityElement(children: .combine)
+    }
+
+    @ViewBuilder private var leading: some View {
+        switch kind {
+        case .music, .news(.track): Artwork(image: artwork, size: 21, radius: 5.5)
+        case .meeting(.soon(let i, _)): Image(systemName: "video.fill").font(.system(size: 12, weight: .semibold)).foregroundStyle(i.color).accessibilityLabel(i.title)
+        case .meeting(.call): Image(systemName: system.micMuted == true ? "mic.slash.fill" : "mic.fill").font(.system(size: 13, weight: .semibold)).foregroundStyle(system.micMuted == true ? Theme.danger : .green)
+                .contentTransition(.symbolEffect(.replace)).accessibilityLabel(system.micMuted == true ? "Mikrofon kapalı" : "Mikrofon açık")
+        case .queue: Image(systemName: "list.number").font(.system(size: 13, weight: .semibold)).foregroundStyle(.yellow).accessibilityLabel("Sıralı yapıştırma")
+        case .news(.level(let icon, let v)): Image(systemName: icon, variableValue: v).font(.system(size: 13, weight: .semibold))
+        case .news(.shot(let i)):
+            if let i { Image(nsImage: i).resizable().aspectRatio(contentMode: .fill).frame(width: 26, height: 20).clipShape(RoundedRectangle(cornerRadius: 4, style: .continuous)) } else { Image(systemName: "photo") }
+        case .timer: Image(systemName: "timer").font(.system(size: 14, weight: .semibold)).foregroundStyle(.orange)
+        case .news(.power(let l, let c)):
+            Image(systemName: c ? "bolt.fill" : l <= 20 ? "battery.25percent" : "battery.75percent").font(.system(size: 13, weight: .semibold)).foregroundStyle(c ? .green : l <= 20 ? Theme.danger : .white)
+        default: EmptyView()
+        }
+    }
+    @ViewBuilder private var trailing: some View {
+        switch kind {
+        case .music, .news(.track): Equalizer().frame(width: 18, height: 14)
+        case .timer:
+            Group {
+                if let end = countdown.end { Text(timerInterval: Date.now...max(end, .now), countsDown: true) } else { Text(clock(countdown.remaining ?? 0)) }
+            }
+            .font(.system(size: 13, weight: .semibold, design: .rounded)).monospacedDigit().foregroundStyle(.orange).frame(width: 60, alignment: .trailing).multilineTextAlignment(.trailing)
+        case .meeting(.soon(let i, let started)):
+            Group { if started { Text("Şimdi") } else { Text(timerInterval: Date.now...max(i.start, .now), countsDown: true) } }
+                .font(.system(size: 13, weight: .semibold, design: .rounded)).monospacedDigit().frame(width: 60, alignment: .trailing).multilineTextAlignment(.trailing)
+        case .meeting(.call(let i)):
+            Text(timerInterval: Date.now...max(i.end, .now), countsDown: true).font(.system(size: 13, weight: .medium, design: .rounded)).monospacedDigit().foregroundStyle(Theme.secondary).frame(width: 60, alignment: .trailing).multilineTextAlignment(.trailing)
+        case .queue(let n): Text("\(n)").font(.system(size: 13, weight: .bold, design: .rounded)).monospacedDigit().foregroundStyle(.yellow).contentTransition(.numericText())
+        case .news(.level(_, let v)): Text("%\(Int((v * 100).rounded()))").font(.system(size: 13, weight: .semibold, design: .rounded)).monospacedDigit().contentTransition(.numericText())
+        case .news(.shot): Image(systemName: "tray.and.arrow.down.fill").font(.system(size: 12, weight: .semibold)).foregroundStyle(Theme.secondary)
+        case .news(.power(let l, let c)):
+            Text("%\(l)").font(.system(size: 13, weight: .semibold, design: .rounded)).monospacedDigit().foregroundStyle(c ? .green : l <= 20 ? Theme.danger : .white)
+        default: EmptyView()
+        }
+    }
+    @ViewBuilder private var below: some View {
+        switch kind {
+        case .news(.track(let title, let artist)):
+            HStack(spacing: 6) { Text(title).fontWeight(.semibold); if !artist.isEmpty { Text(artist).foregroundStyle(Theme.secondary) } }
+                .font(.callout).lineLimit(1).padding(.horizontal, 18).frame(height: 24)
+        case .news(.message(let icon, let text)):
+            Label(text, systemImage: icon).font(.callout.weight(.medium)).lineLimit(1).frame(height: 22)
+        case .news(.level(_, let v)): LevelBar(value: v).frame(width: 250, height: 5).frame(height: 16)
+        case .news(.shot): Text("Ekran görüntüsü Rafta").font(.callout.weight(.medium)).lineLimit(1).frame(height: 22)
+        case .news(.timerDone):
+            Label("Süre doldu", systemImage: "bell.fill").font(.title3.weight(.semibold)).foregroundStyle(.orange).frame(height: 32)
+        default: EmptyView()
+        }
+    }
+}
+
+struct LevelBar: View {
+    let value: Double
+    var body: some View {
+        GeometryReader { g in Capsule().fill(.white.opacity(0.22)).overlay(alignment: .leading) { Capsule().fill(.white).frame(width: max(g.size.height, g.size.width * value)) } }
+            .animation(.smooth(duration: 0.12), value: value)
+    }
+}
+
+/// The small card: just enough to act on a meeting or a song. Clicking it opens everything.
+private struct Peek: View {
+    @ObservedObject var model: NotchModel
+    @ObservedObject private var media = Media.shared
+    @ObservedObject private var meetings = Meetings.shared
+    @ObservedObject private var system = SystemControls.shared
+    var body: some View {
+        HStack(spacing: 12) {
+            if let p = meetings.phase { meeting(p) } else if let t = media.track { song(t) }
+        }
+        .padding(.horizontal, 16).frame(height: Metrics.peek.height)
+        .background(Color.black.opacity(0.001).onTapGesture { model.expand() })
+    }
+    private func words(_ a: String, _ b: String) -> some View {
+        Button { model.expand() } label: {
+            VStack(alignment: .leading, spacing: 2) { Text(a).font(.body.weight(.semibold)).lineLimit(1); Text(b).font(.callout).foregroundStyle(Theme.secondary).lineLimit(1).monospacedDigit() }
+                .frame(maxWidth: .infinity, alignment: .leading).contentShape(Rectangle())
+        }
+        .buttonStyle(.plain).accessibilityHint("Paneli açar")
+    }
+    @ViewBuilder private func meeting(_ p: Meetings.Phase) -> some View {
+        let i = p.item, call = { if case .call = p { true } else { false } }()
+        Capsule().fill(i.color).frame(width: 4, height: 38)
+        words(i.title, "\(i.start.formatted(date: .omitted, time: .shortened)) - \(i.end.formatted(date: .omitted, time: .shortened))")
+        if let m = system.micMuted { IconButton(icon: m ? "mic.slash.fill" : "mic.fill", label: m ? "Mikrofonu aç" : "Mikrofonu kapat", active: true, size: 34, glyph: 14) { system.toggleMic() } }
+        if let u = i.join, !call { Button("Katıl") { NSWorkspace.shared.open(u); model.close() }.buttonStyle(PillButton(prominent: true)) }
+    }
+    @ViewBuilder private func song(_ t: Media.Track) -> some View {
+        Artwork(image: media.artwork, size: 50, radius: 11)
+        words(t.title, t.artist.isEmpty ? media.playerName ?? "" : t.artist)
+        HStack(spacing: 2) {
+            IconButton(icon: "backward.fill", label: "Önceki", active: true, size: 34, glyph: 14) { media.previous() }
+            IconButton(icon: t.playing ? "pause.fill" : "play.fill", label: t.playing ? "Duraklat" : "Çal", active: true, size: 38, glyph: 19) { media.toggle() }
+            IconButton(icon: "forward.fill", label: "Sonraki", active: true, size: 34, glyph: 14) { media.next() }
+        }
+    }
+}
+
+/// Moves on the window server, so it costs this app no processor time.
+struct Equalizer: NSViewRepresentable {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    func makeNSView(context: Context) -> NSView { Bars(moving: !reduceMotion && !ProcessInfo.processInfo.isLowPowerModeEnabled) }
+    func updateNSView(_ v: NSView, context: Context) {}
+    private final class Bars: NSView {
+        let moving: Bool
+        init(moving: Bool) { self.moving = moving; super.init(frame: .zero); wantsLayer = true; setAccessibilityElement(false) }
+        required init?(coder: NSCoder) { nil }
+        override func layout() {
+            super.layout()
+            guard let layer, layer.sublayers == nil, bounds.width > 0 else { return }
+            for i in 0..<4 {
+                let b = CALayer()
+                b.backgroundColor = NSColor.white.withAlphaComponent(0.8).cgColor
+                b.cornerRadius = 1.25
+                b.bounds = CGRect(x: 0, y: 0, width: 2.5, height: bounds.height)
+                b.position = CGPoint(x: bounds.width / 2 + (CGFloat(i) - 1.5) * 4.5, y: bounds.midY)
+                b.transform = CATransform3DMakeScale(1, 0.45, 1)
+                layer.addSublayer(b)
+                guard moving else { continue }
+                let a = CAKeyframeAnimation(keyPath: "transform.scale.y")
+                a.values = [[0.3, 0.9, 0.45, 1, 0.3], [0.8, 0.35, 1, 0.5, 0.8], [0.45, 1, 0.3, 0.75, 0.45], [0.7, 0.3, 0.85, 0.4, 0.7]][i]
+                a.duration = [1.1, 0.95, 1.25, 1.05][i]
+                a.calculationMode = .cubic
+                a.repeatCount = .infinity
+                a.preferredFrameRateRange = CAFrameRateRange(minimum: 15, maximum: 30, preferred: 30)
+                b.add(a, forKey: "level")
+            }
+        }
+    }
+}
+
+struct Artwork: View {
+    let image: NSImage?
+    let size: CGFloat
+    let radius: CGFloat
+    var body: some View {
+        Group {
+            if let image { Image(nsImage: image).resizable().aspectRatio(contentMode: .fill) }
+            else { ZStack { Theme.card; Image(systemName: "music.note").font(.system(size: size * 0.38)).foregroundStyle(Theme.secondary) } }
+        }
+        .frame(width: size, height: size)
+        .clipShape(RoundedRectangle(cornerRadius: radius, style: .continuous))
+    }
+}
+
+// MARK: Open panel
+
+private struct Panel: View {
+    @ObservedObject var model: NotchModel
+    @ObservedObject private var settings = Settings.shared
+    @ObservedObject private var undo = UndoOffer.shared
+    @ObservedObject private var news = Activities.shared
+    @State private var targeted = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    private var tab: Tab? { settings.visibleTabs.contains(settings.lastTab) ? settings.lastTab : settings.visibleTabs.first }
+
+    var body: some View {
+        VStack(spacing: 0) {
+            Header(model: model).padding(.horizontal, 6).frame(height: Metrics.header(model))
+            if settings.welcomed {
+                TabBar(model: model, selected: model.adding == nil ? tab : nil, highlight: targeted && DragFiles.forShelf ? .shelf : nil).frame(height: Metrics.tabs).padding(.top, 6)
+                ZStack {
+                    if let adding = model.adding { screen(adding).id(adding).transition(reduceMotion ? .opacity : .slide(1)) }
+                    else { page.id(tab).transition(reduceMotion ? .opacity : .slide(settings.direction)) }
+                }
+                .frame(maxWidth: .infinity)
+                .frame(height: Metrics.content)
+                .padding(.top, 12)
+                .animation(reduceMotion ? Motion.calm : Motion.tab, value: tab)
+                .animation(reduceMotion ? Motion.calm : Motion.tab, value: model.adding)
+                .overlay(alignment: .bottom) {
+                    if case .level(let icon, let v)? = news.current {
+                        HStack(spacing: 10) { Image(systemName: icon, variableValue: v).frame(width: 20); LevelBar(value: v).frame(width: 170, height: 5); Text("%\(Int((v * 100).rounded()))").monospacedDigit().frame(width: 42, alignment: .trailing) }
+                            .font(.callout.weight(.semibold)).padding(.horizontal, 14).frame(height: 30).background(Capsule().fill(Color(white: 0.22))).overlay(Capsule().strokeBorder(.white.opacity(0.14)))
+                            .shadow(color: .black.opacity(0.5), radius: 10, y: 3).padding(.bottom, 6).transition(.pop)
+                    } else if let u = undo.current {
+                        HStack(spacing: 10) {
+                            Text(u.text).font(.callout.weight(.medium)).lineLimit(1)
+                            Button("Geri Al") { undo.perform() }.buttonStyle(.plain).font(.callout.weight(.semibold)).foregroundStyle(.yellow)
+                        }
+                        .padding(.horizontal, 14).frame(height: 30).background(Capsule().fill(Color(white: 0.22))).overlay(Capsule().strokeBorder(.white.opacity(0.14)))
+                        .shadow(color: .black.opacity(0.5), radius: 10, y: 3).padding(.bottom, 6).transition(.pop)
+                    }
+                }
+                .animation(Motion.tab, value: undo.current?.id)
+                if settings.showDock { DockStrip(model: model, highlight: targeted && DragFiles.forStrip).frame(height: Metrics.dock) }
+            } else {
+                Welcome(model: model)
+            }
+        }
+        .padding(.horizontal, Metrics.margin)
+        .onDrop(of: [.fileURL, .url], isTargeted: $targeted) { _ in DragFiles.drop(at: nil) }
+    }
+
+    @ViewBuilder private func screen(_ k: AddKind) -> some View {
+        switch k {
+        case .search: SearchPane(model: model)
+        case .note: NotePane(model: model)
+        case .snippet(let id): SnippetPane(id: id, model: model)
+        case .space(let id): SpacePane(id: id, model: model)
+        case .selection: SelectionPane(model: model)
+        default: AddPane(kind: k, model: model)
+        }
+    }
+
+    @ViewBuilder private var page: some View {
+        switch tab {
+        case .today: TodayTab(model: model)
+        case .media: MediaTab(model: model)
+        case .clipboard: ClipboardTab(model: model)
+        case .shelf: ShelfTab(model: model)
+        case .controls: ControlsTab(model: model)
+        case .claude: ClaudeTab(model: model)
+        case nil: Empty(icon: "square.dashed", title: "Tüm sekmeler gizli", detail: "Ayarlar > Sekmeler bölümünden birini aç.")
+        }
+    }
+}
+
+private struct Header: View {
+    @ObservedObject var model: NotchModel
+    @ObservedObject private var settings = Settings.shared
+    @ObservedObject private var system = SystemControls.shared
+    @ObservedObject private var claude = Claude.shared
+    @ObservedObject private var agenda = Agenda.shared
+
+    var body: some View {
+        HStack(spacing: 10) {
+            if let b = system.battery {
+                Label("%\(b.level)", systemImage: b.charging ? "battery.100percent.bolt" : b.level > 85 ? "battery.100percent" : b.level > 60 ? "battery.75percent" : b.level > 20 ? "battery.50percent" : "battery.25percent")
+                    .labelStyle(TightLabel())
+                    .foregroundStyle(b.level <= 20 && !b.charging ? Theme.danger : Theme.secondary)
+                    .accessibilityLabel("Pil yüzde \(b.level)\(b.charging ? ", şarj oluyor" : "")")
+            }
+            if let e = agenda.soon {
+                Button { Settings.shared.lastTab = .today } label: {
+                    HStack(spacing: 5) { Circle().fill(e.color).frame(width: 7, height: 7); Text("\(e.start.formatted(date: .omitted, time: .shortened)) \(e.title)").lineLimit(1) }
+                        .frame(maxWidth: 140, maxHeight: .infinity, alignment: .leading).contentShape(Rectangle())
+                }
+                .buttonStyle(.press).foregroundStyle(Theme.secondary).help(e.title)
+            }
+            Spacer()
+            if let l = claude.worst, l.percent >= 80, Settings.shared.lastTab != .claude {
+                Button { Settings.shared.lastTab = .claude } label: {
+                    HStack(spacing: 5) { Circle().fill(l.percent >= 90 ? Theme.danger : Theme.warn).frame(width: 7, height: 7); Text("\(l.name) %\(l.percent)") }
+                        .foregroundStyle(l.percent >= 100 ? Theme.danger : Theme.secondary).frame(maxHeight: .infinity).contentShape(Rectangle())
+                }
+                .buttonStyle(.press).help("Claude kullanım limiti. Ayrıntıyı aç")
+            }
+            IconButton(icon: "magnifyingglass", label: "Ara (⌃⌥F)", active: model.adding == .search) { model.adding = model.adding == .search ? nil : .search }
+            IconButton(icon: "square.and.pencil", label: "Hızlı not (⌃⌥K)", active: model.adding == .note) { model.adding = model.adding == .note ? nil : .note }
+            IconButton(icon: model.pinned ? "pin.fill" : "pin", label: model.pinned ? "Sabitlemeyi kaldır" : "Açık tut", active: model.pinned) { model.pinned.toggle() }
+            IconButton(icon: "gearshape", label: "Ayarlar") { model.close(); SettingsWindow.show() }
+        }
+        .font(.callout.weight(.medium))
+        .monospacedDigit()
+    }
+}
+
+private struct TabBar: View {
+    @ObservedObject var model: NotchModel
+    let selected: Tab?
+    let highlight: Tab?
+    @ObservedObject private var settings = Settings.shared
+    @ObservedObject private var shelf = Shelf.shared
+    @Namespace private var ns
+    @State private var over: Tab? // tab under a dragged file
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    var body: some View {
+        HStack(spacing: 2) {
+            ForEach(Array(settings.visibleTabs.enumerated()), id: \.element) { i, t in
+                Button { model.adding = nil; settings.lastTab = t } label: {
+                    Label(t == .shelf && !shelf.files.isEmpty ? "\(t.title) \(shelf.files.count)" : t.title, systemImage: t.icon)
+                        .labelStyle(TightLabel(spacing: 5))
+                        .symbolVariant(t == selected ? .fill : .none)
+                        .symbolEffect(.bounce.up, options: .speed(1.4), value: reduceMotion ? false : t == selected)
+                        .font(.callout.weight(t == selected ? .semibold : .medium))
+                        .lineLimit(1)
+                        .frame(maxWidth: .infinity, maxHeight: .infinity)
+                        .foregroundStyle(t == selected ? .white : Theme.secondary)
+                        .background {
+                            if t == selected { Capsule().fill(Color.white.opacity(0.2)).matchedGeometryEffect(id: "tab", in: ns) }
+                            if t == highlight || t == over { Capsule().fill(Color.accentColor.opacity(0.7)) }
+                        }
+                        .contentShape(Capsule())
+                }
+                .buttonStyle(.press)
+                .onHover { model.rest(on: t, $0) }
+                .onDrop(of: [.fileURL, .url], delegate: SpringTab(over: $over, tab: t))
+                .accessibilityAddTraits(t == selected ? .isSelected : [])
+                .contextMenu {
+                    Button("Sola Taşı") { move(t, -1) }.disabled(i == 0)
+                    Button("Sağa Taşı") { move(t, 1) }.disabled(i == settings.visibleTabs.count - 1)
+                    Button("Sekmeyi Gizle") { if let k = settings.tabs.firstIndex(where: { $0.tab == t }) { settings.tabs[k].visible = false } }
+                        .disabled(settings.visibleTabs.count == 1)
+                    Divider()
+                    Button("Sekmeleri Düzenle…") { Notches.shared.closeAll(); SettingsWindow.show(.tabs) }
+                }
+            }
+        }
+        .padding(3)
+        .background(Capsule().fill(Theme.card))
+        .animation(reduceMotion ? nil : Motion.tab, value: selected)
+        .animation(reduceMotion ? nil : Motion.tab, value: settings.tabs)
+    }
+
+    private func move(_ t: Tab, _ step: Int) {
+        let vis = settings.visibleTabs
+        guard let i = vis.firstIndex(of: t), vis.indices.contains(i + step),
+              let a = settings.tabs.firstIndex(where: { $0.tab == t }), let b = settings.tabs.firstIndex(where: { $0.tab == vis[i + step] }) else { return }
+        settings.tabs.swapAt(a, b)
+    }
+}
+
+/// Holding a dragged file over a tab opens it, like folders in Finder.
+struct SpringTab: DropDelegate {
+    @Binding var over: Tab?
+    let tab: Tab
+    static let hold = 0.45
+    func dropEntered(info: DropInfo) {
+        over = tab
+        DispatchQueue.main.asyncAfter(deadline: .now() + Self.hold) { if over == tab, Settings.shared.lastTab != tab { Settings.shared.lastTab = tab; NSHapticFeedbackManager.defaultPerformer.perform(.alignment, performanceTime: .now) } }
+    }
+    func dropUpdated(info: DropInfo) -> DropProposal? { .init(operation: DragFiles.forShelf || DragFiles.forStrip ? .copy : .cancel) }
+    func dropExited(info: DropInfo) { if over == tab { over = nil } }
+    func performDrop(info: DropInfo) -> Bool { over = nil; return DragFiles.drop(at: nil) }
+}
+
+private struct Welcome: View {
+    @ObservedObject var model: NotchModel
+    @State private var login = true
+    @State private var message: String?
+    var body: some View {
+        VStack(spacing: 12) {
+            Spacer()
+            Image(nsImage: NSApp.applicationIconImage).resizable().frame(width: 84, height: 84).accessibilityHidden(true)
+            Text("Uyy, Çentuğum hazır!").font(.title.weight(.semibold))
+            Text(model.hasNotch
+                 ? "İmleci ekranın üst ortasındaki çentiğe götür, bu panel açılır.\nUzaklaşınca kendiliğinden kapanır."
+                 : "İmleci ekranın üst ortasındaki siyah çizgiye götür, bu panel açılır.\nUzaklaşınca kendiliğinden kapanır.")
+                .multilineTextAlignment(.center).foregroundStyle(Theme.secondary).lineSpacing(3)
+            Toggle("Mac açılınca Çentuğum da başlasın", isOn: $login).toggleStyle(.checkbox).padding(.top, 6)
+            if let message { Text(message).font(.callout).foregroundStyle(Theme.warn).multilineTextAlignment(.center) }
+            Button("Başla") {
+                if login, message == nil, let m = Settings.shared.setLaunchAtLogin(true) { message = m; login = false; return }
+                withAnimation(Motion.tab) { Settings.shared.welcomed = true }
+            }
+            .buttonStyle(PillButton(prominent: true)).keyboardShortcut(.defaultAction).padding(.top, 4)
+            Spacer()
+        }
+        .font(.body)
+    }
+}
+
+// MARK: Shared pieces
+
+struct TightLabel: LabelStyle {
+    var spacing: CGFloat = 4
+    func makeBody(configuration c: Configuration) -> some View { HStack(spacing: spacing) { c.icon; c.title } }
+}
+
+/// Gives under the finger, then springs back.
+struct PressStyle: ButtonStyle {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    func makeBody(configuration c: Configuration) -> some View {
+        c.label.scaleEffect(c.isPressed && !reduceMotion ? 0.94 : 1).opacity(c.isPressed ? 0.8 : 1)
+            .animation(Motion.press, value: c.isPressed)
+    }
+}
+extension ButtonStyle where Self == PressStyle { static var press: PressStyle { .init() } }
+
+struct IconButton: View {
+    let icon: String
+    let label: String
+    var active = false
+    var size: CGFloat = 28
+    var glyph: CGFloat = 13
+    let action: () -> Void
+    @State private var hover = false
+    var body: some View {
+        Button(action: action) {
+            Image(systemName: icon).font(.system(size: glyph, weight: .medium))
+                .contentTransition(.symbolEffect(.replace))
+                .foregroundStyle(active || hover ? .white : Theme.secondary)
+                .frame(width: size, height: size)
+                .background(Circle().fill(hover ? Theme.cardHover : active ? Theme.card : .clear))
+                .contentShape(Circle())
+        }
+        .buttonStyle(.press)
+        .onHover { hover = $0 }
+        .animation(Motion.quick, value: hover)
+        .help(label)
+        .accessibilityLabel(label)
+    }
+}
+
+struct PillButton: ButtonStyle {
+    var prominent = false
+    func makeBody(configuration c: Configuration) -> some View { Pill(c: c, prominent: prominent) }
+    private struct Pill: View {
+        let c: Configuration
+        let prominent: Bool
+        @State private var hover = false
+        @Environment(\.isEnabled) private var enabled
+        var body: some View {
+            c.label.font(.body.weight(.medium)).lineLimit(1).fixedSize()
+                .padding(.horizontal, 14).frame(height: 28)
+                .foregroundStyle(prominent ? .black : .white)
+                .background(Capsule().fill(prominent ? Color.white.opacity(hover ? 1 : 0.92) : hover ? Theme.cardHover : Theme.card))
+                .opacity(enabled ? 1 : 0.4)
+                .scaleEffect(c.isPressed && !Motion.reduced ? 0.95 : 1)
+                .contentShape(Capsule())
+                .onHover { hover = $0 }
+                .animation(Motion.press, value: c.isPressed)
+        }
+    }
+}
+
+struct Module<C: View>: View {
+    var padding: CGFloat = 12
+    @ViewBuilder var content: () -> C
+    var body: some View {
+        content().padding(padding).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+            .background(RoundedRectangle(cornerRadius: Theme.radius, style: .continuous).fill(Theme.card))
+    }
+}
+
+struct Empty<Action: View>: View {
+    let icon: String, title: String, detail: String
+    @ViewBuilder var action: () -> Action
+    var body: some View {
+        VStack(spacing: 5) {
+            Image(systemName: icon).font(.system(size: 26, weight: .regular)).symbolRenderingMode(.hierarchical).foregroundStyle(Theme.secondary).padding(.bottom, 5)
+            Text(title).font(.headline)
+            Text(detail).font(.callout).foregroundStyle(Theme.secondary).multilineTextAlignment(.center)
+            action().padding(.top, 8)
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
+}
+extension Empty where Action == EmptyView {
+    init(icon: String, title: String, detail: String) { self.init(icon: icon, title: title, detail: detail) { EmptyView() } }
+}
+
+/// Slider that jumps to where you press and thickens under the pointer.
+struct BarSlider: View {
+    let label: String
+    let value: Double
+    var height: CGFloat = 6
+    var icon: String? // drawn inside, as in Control Center
+    var spoken: String?
+    var enabled = true
+    var onEnd: ((Double) -> Void)?
+    var onChange: (Double) -> Void
+    @State private var drag: Double?
+    @State private var hover = false
+    @State private var target = ScrollTarget()
+
+    var body: some View {
+        GeometryReader { g in
+            let v = min(1, max(0, drag ?? value))
+            let grow: CGFloat = icon == nil && (hover || drag != nil) ? 3 : 0
+            ZStack(alignment: .leading) {
+                Rectangle().fill(Color.white.opacity(0.2))
+                Rectangle().fill(.white).frame(width: g.size.width * v)
+            }
+            .frame(height: height + grow).clipShape(Capsule())
+            .overlay(alignment: .leading) {
+                if let icon {
+                    Image(systemName: icon, variableValue: icon.contains("wave") ? v : 1).font(.system(size: 13, weight: .semibold))
+                        .foregroundStyle(g.size.width * v > 24 ? Color.black.opacity(0.65) : .white).frame(width: 34)
+                        .transaction { $0.animation = nil }
+                }
+            }
+            .frame(maxHeight: .infinity)
+            .contentShape(Rectangle())
+            .animation(drag == nil ? .smooth(duration: 0.25) : nil, value: v)
+            .animation(Motion.quick, value: grow)
+            .gesture(DragGesture(minimumDistance: 0)
+                .onChanged { let n = min(1, max(0, $0.location.x / g.size.width)); drag = n; onChange(n) }
+                .onEnded { let n = min(1, max(0, $0.location.x / g.size.width)); onEnd?(n); drag = nil })
+        }
+        .frame(height: max(24, height))
+        .onHover { on in
+            hover = on
+            guard onEnd == nil, enabled else { return }
+            if on { target.value = value; target.change = onChange; ScrollTarget.current = target } else if ScrollTarget.current === target { ScrollTarget.current = nil }
+        }
+        .onChange(of: value) { target.value = value }
+        .onDisappear { if ScrollTarget.current === target { ScrollTarget.current = nil } }
+        .opacity(enabled ? 1 : 0.4)
+        .allowsHitTesting(enabled)
+        .accessibilityElement()
+        .accessibilityLabel(label)
+        .accessibilityValue(spoken ?? "yüzde \(Int(value * 100))")
+        .accessibilityAdjustableAction { d in
+            let n = min(1, max(0, value + (d == .increment ? 0.05 : -0.05)))
+            onChange(n); onEnd?(n)
+        }
+    }
+}
+
+/// No scroll bars; a fade shows there is more below.
+struct FadingScroll: ViewModifier {
+    func body(content: Content) -> some View {
+        content.scrollIndicators(.never)
+            .mask(VStack(spacing: 0) { Color.black; LinearGradient(colors: [.black, .black.opacity(0.1)], startPoint: .top, endPoint: .bottom).frame(height: 16) })
+    }
+}
+
+/// Placeholder drawn by us: the system one is too dim on black.
+struct Hint: ViewModifier {
+    let text: String, shown: Bool
+    func body(content: Content) -> some View {
+        content.overlay(alignment: .leading) { if shown { Text(text).foregroundStyle(Theme.secondary).allowsHitTesting(false).accessibilityHidden(true) } }
+    }
+}
+
+/// One capsule selector for the whole app.
+struct Choice<T: Hashable>: View {
+    let options: [(String, T)]
+    @Binding var value: T
+    var body: some View {
+        HStack(spacing: 2) {
+            ForEach(options, id: \.1) { o in
+                Button { value = o.1 } label: {
+                    Text(o.0).font(.callout.weight(.medium)).padding(.horizontal, 10).frame(height: 24)
+                        .foregroundStyle(value == o.1 ? .white : Theme.secondary)
+                        .background(Capsule().fill(value == o.1 ? Color.white.opacity(0.2) : .clear)).contentShape(Capsule())
+                }
+                .buttonStyle(.press).accessibilityAddTraits(value == o.1 ? .isSelected : [])
+            }
+        }
+        .animation(Motion.quick, value: value)
+    }
+}
+
+struct Field: View {
+    let label: String
+    @Binding var text: String
+    var icon: String?
+    var body: some View {
+        HStack(spacing: 6) {
+            if let icon { Image(systemName: icon).foregroundStyle(Theme.secondary) }
+            TextField("", text: $text).textFieldStyle(.plain).modifier(Hint(text: label, shown: text.isEmpty)).accessibilityLabel(label)
+        }
+        .font(.body).padding(.horizontal, 10).frame(height: 28).background(Capsule().fill(Theme.card))
+    }
+}
