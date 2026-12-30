@@ -26,6 +26,8 @@ jobs:
         run: ./build.sh dmg
 
       - name: Test et
+        env:
+          TZ: Europe/Istanbul # testler saatleri İstanbul'a göre bekliyor
         run: |
           codesign --verify --deep --strict "build/Uyy Çentuğum!.app"
           "build/Uyy Çentuğum!.app/Contents/MacOS/Centik" --selftest
