@@ -1,3 +1,5 @@
+<img src="Resources/icon-1024.png" width="160" alt="Uyy Çentuğum! simgesi">
+
 # Uyy Çentuğum!
 
 Mac'inin çentiğini işe yarar hale getiren bir macOS uygulaması. İmleci çentiğin üstüne götür, panel açılsın: pano geçmişi, müzik, hızlı ayarlar, Claude limitleri, takvim ve kısayolların tek yerde. Çentiği olmayan harici monitörlerde de aynı noktadan açılır.
@@ -26,16 +28,20 @@ Dock gibi çalışır. Uygulamaları sürükleyip ekle, yerini değiştir, dış
 
 | Kısayol | İşlev |
 | --- | --- |
+| ⌃⌥N | Paneli aç veya kapat |
+| ⌃⌥V | Pano geçmişi |
 | ⌃⌥F | Arama |
 | ⌃⌥K | Hızlı not |
 | ⌃⌥C | Seçili metni Claude ile düzelt, çevir veya kısalt |
 | ⌃⌥S | Sıralı yapıştırma |
 | ⌃⌥ + oklar | Pencereyi yerleştir |
-| ⌃⌥⌘ + oklar | Pencereyi başka ekrana taşı |
+| ⌃⌥⌘ + ← / → | Pencereyi başka ekrana taşı |
 
 ## Kurulum
 
-1. `Uyy Çentuğum!.dmg` dosyasını aç.
+**Gereksinimler:** macOS 14 veya üzeri, Apple Silicon (M serisi) Mac.
+
+1. DMG dosyasını [Sürümler](https://github.com/kscarfi/uyy-centugum/releases) sayfasından indirip aç.
 2. Uygulamayı **Uygulamalar** klasörüne sürükle.
 3. Uygulamayı çalıştır.
 
@@ -46,7 +52,7 @@ Uygulama Apple Developer ID ile imzalanmadı. Bu yüzden macOS ilk açılışta 
 ## İzinler ve isteğe bağlı özellikler
 
 - **Erişilebilirlik:** Pencere yerleştirme, sıralı yapıştırma ve seçili metni Claude'a gönderme için gerekir. macOS bu izni her yeni sürümde tekrar isteyebilir.
-- **Claude limitleri:** Claude sekmesinden bir kez giriş yapman gerekir.
+- **Claude limitleri:** Mac'inde Claude Code (`claude` komutu) kurulu olmalı. Claude sekmesinden bir kez giriş yapman gerekir.
 - **Claude Code bildirimleri:** Varsayılan olarak kapalıdır. Yardımcılar'dan açarsan `~/.claude/settings.json` dosyası yedeklenir ve içine üç hook eklenir.
 - **Hover ile sekme geçişi:** Varsayılan olarak açıktır. **Ayarlar > Etkileşim**'den kapatabilirsin.
 
