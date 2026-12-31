@@ -30,8 +30,15 @@ if [[ ! "$W/AppIcon.icns" -nt Resources/icon.swift ]]; then
   iconutil -c icns "$W/AppIcon.iconset" -o "$W/AppIcon.icns"
 fi
 cp "$W/AppIcon.icns" "$APP/Contents/Resources/"
-codesign --force -s - "$APP/Contents/Resources/NowPlaying.dylib"
-codesign --force -s - "$APP"
+# With a Developer ID in CENTIK_SIGN the result can be notarized by Apple; without one it is
+# signed for local use and macOS warns on the first launch.
+if [[ -n "${CENTIK_SIGN:-}" ]]; then
+  codesign --force --options runtime --timestamp -s "$CENTIK_SIGN" "$APP/Contents/Resources/NowPlaying.dylib"
+  codesign --force --options runtime --timestamp --entitlements Resources/Centik.entitlements -s "$CENTIK_SIGN" "$APP"
+else
+  codesign --force -s - "$APP/Contents/Resources/NowPlaying.dylib"
+  codesign --force -s - "$APP"
+fi
 if [[ "${1:-}" == dmg ]]; then
   rm -f "${B:?}/${NAME:?}.dmg"
   swiftc "${FLAGS[@]}" Resources/dmg.swift -o "$W/zemin" && "$W/zemin" "$W"

@@ -22,8 +22,8 @@ final class NotchModel: ObservableObject {
     @Published var draftQuery = ""
     @Published var draftText = ""
     @Published var peek = false // the small card: player or meeting
-    let hasNotch: Bool
-    let closedSize: CGSize
+    var hasNotch: Bool
+    var closedSize: CGSize
     var close: () -> Void = {}
     var expand: () -> Void = {}                // from the small card to the whole panel
     var openFrame: () -> CGRect = { .zero }    // on screen
@@ -94,6 +94,25 @@ final class NotchPanel: NSPanel {
         isReleasedWhenClosed = false
         becomesKeyOnlyIfNeeded = false // a click takes the keyboard; hovering never does
         appearance = NSAppearance(named: .darkAqua)
+    }
+}
+
+/// Gives the keyboard back to the app in front without taking the panel off the screen.
+/// macOS returns it only when the key window goes away, so an invisible one takes it and goes.
+/// Hiding the panel itself blinked at the start of every close and stopped what was moving in it.
+private final class KeyRelay {
+    static let shared = KeyRelay()
+    private lazy var window: NotchPanel = {
+        let w = NotchPanel(frame: CGRect(x: 0, y: 0, width: 1, height: 1), level: 2)
+        w.alphaValue = 0; w.ignoresMouseEvents = true; w.setAccessibilityElement(false)
+        return w
+    }()
+    func giveBack(from p: NotchPanel) {
+        window.setFrameOrigin(p.frame.origin)
+        window.makeKeyAndOrderFront(nil)
+        p.keyAllowed = false // or it would simply get it back
+        window.orderOut(nil)
+        p.keyAllowed = true
     }
 }
 
@@ -252,6 +271,7 @@ final class NotchWindow {
         guard !model.open else { return }
         dwell?.cancel(); dwell = nil; model.hinting = false
         if model.peek { stopWatching(); model.peek = false }
+        if !model.holds { model.adding = nil }
         Notches.shared.closeAll(except: self)
         Snapper.shared.update()
         if !keyboard, !model.receiving, let t = Activities.shared.tab ?? (Settings.shared.smartTab ? SmartTab.pick() : nil), Settings.shared.visibleTabs.contains(t) { Settings.shared.lastTab = t }
@@ -277,21 +297,17 @@ final class NotchWindow {
         Flyout.shared.hide()
         ScrollTarget.current = nil
         waiting = []
-        if !model.holds { model.adding = nil }
-        // The user's app gets the keyboard back first: taking the panel off the screen
-        // any later would cut into the closing animation.
-        if panel.isKeyWindow {
-            NSAnimationContext.runAnimationGroup { c in
-                c.duration = 0
-                panel.makeFirstResponder(nil); panel.resignKey(); panel.orderOut(nil); panel.orderFrontRegardless()
-            }
-        }
+        if panel.isKeyWindow { panel.makeFirstResponder(nil); KeyRelay.shared.giveBack(from: panel) }
         model.open = false
         model.peek = false
         model.pinned = false
         model.receiving = false
         armed = !hotZone.contains(Pointer.location())
         panel.ignoresMouseEvents = true
+        // Whatever was being added leaves with the panel. Swapping it now would show the tab under it on the way out.
+        if !model.holds, model.adding != nil {
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { [weak self] in if let m = self?.model, !m.open, !m.holds { m.adding = nil } }
+        }
     }
 
     /// Everything here exists only while the panel is open.

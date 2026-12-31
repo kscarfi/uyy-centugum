@@ -1,4 +1,5 @@
 #if DEV
+import AVFoundation
 import SwiftUI
 
 /// `Centik --snapshot <folder>`: draws every state with made-up data to PNG files.
@@ -115,19 +116,28 @@ enum Snapshot {
                 settings(i + 1)
             }
         }
-        // Real pictures of the screen, with the way in and out slowed down.
+        // Films the real screen at full speed, with the keyboard in the panel as in daily use,
+        // then writes every frame of the way out.
         if CommandLine.arguments.contains("closing") {
-            print("reduced", Motion.reduced); fflush(stdout)
-            s.toured = true; s.lastTab = .controls; Motion.slow = 10
-            func shoot(_ n: String) {
-                let f = w.screen.frame, p = Process()
-                p.executableURL = URL(fileURLWithPath: "/usr/sbin/screencapture"); p.arguments = ["-x", "-R\(Int(f.midX - 400)),0,800,480", "\(dir)/t-\(n).png"]; try? p.run()
+            s.toured = true; s.lastTab = .controls
+            let back = NSWindow(contentRect: w.screen.frame, styleMask: .borderless, backing: .buffered, defer: false)
+            back.backgroundColor = NSColor(white: 0.86, alpha: 1); back.orderFrontRegardless()
+            let f = w.screen.frame
+            Pointer.location = { CGPoint(x: f.midX, y: f.maxY - 150) }
+            w.model.open = false
+            w.model.hasNotch = true; w.model.closedSize = CGSize(width: 190, height: 32)
+            Media.shared.sample(track, art)
+            let film = URL(fileURLWithPath: "\(dir)/film.mov"), p = Process()
+            p.executableURL = URL(fileURLWithPath: "/usr/sbin/screencapture"); p.arguments = ["-x", "-v", "-V8", film.path]; try? p.run()
+            var shut = Date.now
+            let began = Date.now
+            DispatchQueue.main.asyncAfter(deadline: .now() + 2) { w.open(keyboard: true) }
+            DispatchQueue.main.asyncAfter(deadline: .now() + 4) { print("key", w.panel.isKeyWindow); shut = .now; w.close(); print("key after", w.panel.isKeyWindow); fflush(stdout) }
+            DispatchQueue.global().asyncAfter(deadline: .now() + 11) {
+                p.waitUntilExit()
+                filmFrames(film, dir)
+                print("closed at", shut.timeIntervalSince(began)); fflush(stdout); exit(0)
             }
-            w.model.open = true; w.model.pinned = true
-            for i in 0..<5 { DispatchQueue.main.asyncAfter(deadline: .now() + 0.7 + Double(i) * 0.9) { shoot("a\(i)") } }
-            DispatchQueue.main.asyncAfter(deadline: .now() + 9) { w.model.pinned = false; w.model.open = false }
-            for i in 0..<9 { DispatchQueue.main.asyncAfter(deadline: .now() + 9.3 + Double(i) * 0.4) { shoot("k\(i)") } }
-            DispatchQueue.main.asyncAfter(deadline: .now() + 15) { exit(0) }
             return
         }
         func frames(_ w: NotchWindow) {
@@ -159,6 +169,25 @@ enum Snapshot {
             go(0)
         }
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) { step(0) }
+    }
+    /// Every changed frame in the top middle of the film, with its time in the name.
+    private static func filmFrames(_ u: URL, _ dir: String) {
+        let a = AVURLAsset(url: u)
+        guard let track = a.tracks(withMediaType: .video).first, let r = try? AVAssetReader(asset: a) else { print("no film"); return }
+        let o = AVAssetReaderTrackOutput(track: track, outputSettings: [kCVPixelBufferPixelFormatTypeKey as String: kCVPixelFormatType_32BGRA])
+        r.add(o); r.startReading()
+        let ctx = CIContext()
+        var last: Data?, n = 0
+        while let s = o.copyNextSampleBuffer() {
+            let t = CMSampleBufferGetPresentationTimeStamp(s).seconds
+            guard let b = CMSampleBufferGetImageBuffer(s) else { continue }
+            let i = CIImage(cvPixelBuffer: b), e = i.extent, k = e.width / (NSScreen.screens[0].frame.width)
+            let box = CGRect(x: e.midX - 420 * k, y: e.maxY - 440 * k, width: 840 * k, height: 440 * k)
+            guard let c = ctx.createCGImage(i.cropped(to: box), from: box), let d = NSBitmapImageRep(cgImage: c).representation(using: .png, properties: [:]), d != last else { continue }
+            last = d; n += 1
+            try? d.write(to: URL(fileURLWithPath: "\(dir)/f-\(String(format: "%06d", Int(t * 1000))).png"))
+        }
+        print("frames", n)
     }
     private static func save(_ v: NSView, _ path: String) {
         // What the window server really shows of our own window, when it lets us.

@@ -23,8 +23,6 @@ enum Motion {
     static var tab: Animation { unless(.spring(duration: 0.38, bounce: 0.14)) }
     static var quick: Animation { unless(.snappy(duration: 0.2)) }
     static var press: Animation { unless(.spring(duration: 0.25, bounce: 0.4)) }
-    /// How long what was inside takes to go while the shape draws in around it.
-    static var leave: Animation { .easeOut(duration: 0.24 * slow) }
     static let calm = Animation.easeOut(duration: 0.15) // when Reduce Motion is on
 }
 
@@ -57,10 +55,26 @@ private struct Focus: ViewModifier {
     var anchor = UnitPoint.top
     func body(content: Content) -> some View { content.scaleEffect(scale, anchor: anchor).offset(x: x).blur(radius: blur).opacity(opacity) }
 }
+/// The way out. It runs on the same spring as the black shape and always has the shape's width,
+/// so the panel is drawn into the notch in one piece, and is gone before it gets too small to read.
+private struct Gather: ViewModifier, Animatable {
+    var done: CGFloat
+    let to: CGFloat
+    var animatableData: CGFloat { get { done } set { done = newValue } }
+    func body(content: Content) -> some View {
+        let p = min(1, max(0, done)), gone = min(1, p / 0.7)
+        content.scaleEffect(1 + (to - 1) * p, anchor: .top).blur(radius: 7 * gone).opacity(1 - gone * gone)
+    }
+}
 extension AnyTransition {
     static let island = AnyTransition.asymmetric(
-        insertion: .modifier(active: Focus(blur: 14, scale: 0.86, opacity: 0, x: 0), identity: Focus(blur: 0, scale: 1, opacity: 1, x: 0)),
-        removal: .modifier(active: Focus(blur: 18, scale: 0.72, opacity: 0, x: 0), identity: Focus(blur: 0, scale: 1, opacity: 1, x: 0)).animation(Motion.leave))
+        insertion: .modifier(active: Focus(blur: 14, scale: 0.86, opacity: 0, x: 0), identity: Focus(blur: 0, scale: 1, opacity: 1, x: 0)).animation(.spring(duration: 0.34, bounce: 0).delay(0.1)), // after the panel has faded
+        removal: .modifier(active: Gather(done: 1, to: 0.9), identity: Gather(done: 0, to: 0.9)))
+    /// Leaving a panel of this width for a notch of that width.
+    static func gather(from: CGFloat, to: CGFloat) -> AnyTransition {
+        .asymmetric(insertion: .modifier(active: Focus(blur: 14, scale: 0.86, opacity: 0, x: 0), identity: Focus(blur: 0, scale: 1, opacity: 1, x: 0)),
+                    removal: .modifier(active: Gather(done: 1, to: to / from), identity: Gather(done: 0, to: to / from)))
+    }
     static func slide(_ d: CGFloat) -> AnyTransition {
         .asymmetric(insertion: .modifier(active: Focus(blur: 8, scale: 0.97, opacity: 0, x: 46 * d, anchor: .center), identity: Focus(blur: 0, scale: 1, opacity: 1, x: 0, anchor: .center)),
                     removal: .modifier(active: Focus(blur: 8, scale: 0.97, opacity: 0, x: -46 * d, anchor: .center), identity: Focus(blur: 0, scale: 1, opacity: 1, x: 0, anchor: .center)).animation(.easeOut(duration: 0.16)))
@@ -118,9 +132,9 @@ struct NotchView: View {
             if model.open {
                 Panel(model: model)
                     .frame(width: Metrics.width, height: size.height, alignment: .top)
-                    .transition(reduceMotion ? .opacity : .island)
+                    .transition(reduceMotion ? .opacity : .gather(from: Metrics.width, to: model.closedSize.width))
             } else if model.peek {
-                Peek(model: model).frame(width: Metrics.peek.width, height: size.height, alignment: .bottom).transition(reduceMotion ? .opacity : .island)
+                Peek(model: model).frame(width: Metrics.peek.width, height: size.height, alignment: .bottom).transition(reduceMotion ? .opacity : .gather(from: Metrics.peek.width, to: model.closedSize.width))
             } else if let live {
                 Closed(kind: live, bar: bar, notch: model.closedSize.width, artwork: media.artwork)
                     .transition(reduceMotion ? .opacity : .island)
@@ -320,6 +334,7 @@ struct Equalizer: NSViewRepresentable {
                 a.duration = [1.1, 0.95, 1.25, 1.05][i]
                 a.calculationMode = .cubic
                 a.repeatCount = .infinity
+                a.isRemovedOnCompletion = false // keeps going after the window was hidden or the Mac slept
                 a.preferredFrameRateRange = CAFrameRateRange(minimum: 15, maximum: 30, preferred: 30)
                 b.add(a, forKey: "level")
             }
