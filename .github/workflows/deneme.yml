@@ -1,24 +1,34 @@
-name: Acilis
+name: Gecis
 on: { push: { branches: ["dev/**"] } }
 jobs:
-  acilis:
-    strategy: { fail-fast: false, matrix: { os: [macos-26, macos-15], v: ["2.4", "2.5"] } }
+  gecis:
+    strategy: { fail-fast: false, matrix: { os: [macos-26, macos-15] } }
     runs-on: ${{ matrix.os }}
     timeout-minutes: 6
     steps:
       - run: |
           set +e
-          sw_vers -productVersion
-          curl -fsSL -o a.dmg "https://github.com/kscarfi/uyy-centugum/releases/download/v${{ matrix.v }}/Uyy.Centugum.dmg"
-          M=$(hdiutil attach a.dmg -nobrowse | grep -o '/Volumes/.*' | tail -1)
-          ditto "$M"/*.app /Applications/Test.app
-          A=/Applications/Test.app
-          codesign --verify --deep --strict --verbose=2 "$A"; codesign -dvvv "$A" 2>&1 | grep -E 'Authority|flags|Signature|TeamId|CDHash='
-          spctl -a -vv "$A"
-          open "$A"; echo "open: $?"; sleep 8
-          pgrep -lf Test.app && echo "CALISIYOR" || echo "ACILMADI"
-          pkill -f Test.app; sleep 1
-          "$A/Contents/MacOS/Centik" > o.txt 2>&1 & P=$!; sleep 6; kill -0 $P 2>/dev/null && echo "DOGRUDAN CALISIYOR"; kill $P 2>/dev/null; wait $P; echo "cikis $?"; tail -20 o.txt
-          ls ~/Library/Logs/DiagnosticReports /Library/Logs/DiagnosticReports | grep -i centik
-          for f in ~/Library/Logs/DiagnosticReports/Centik*; do head -c 3500 "$f"; done
-          log show --last 2m --style compact --predicate '(process == "amfid" OR process == "syspolicyd" OR process == "kernel") AND (eventMessage CONTAINS[c] "centik" OR eventMessage CONTAINS "Test.app")' | tail -25 | cut -c1-300
+          spctl --status; csrutil status
+          for v in 2.4 2.5; do curl -fsSL -o $v.dmg "https://github.com/kscarfi/uyy-centugum/releases/download/v$v/Uyy.Centugum.dmg"; mkdir m$v; hdiutil attach $v.dmg -nobrowse -readonly -mountpoint "$PWD/m$v" > /dev/null; done
+          cat > r.swift <<'S'
+          import Foundation
+          let fm = FileManager.default, app = URL(fileURLWithPath: CommandLine.arguments[1]), new = URL(fileURLWithPath: CommandLine.arguments[2])
+          let room = try! fm.url(for: .itemReplacementDirectory, in: .userDomainMask, appropriateFor: app, create: true)
+          let copy = room.appendingPathComponent(app.lastPathComponent)
+          let p = Process(); p.executableURL = URL(fileURLWithPath: "/usr/bin/ditto"); p.arguments = ["--noqtn", new.path, copy.path]; try! p.run(); p.waitUntilExit()
+          do { print("replaced", try fm.replaceItemAt(app, withItemAt: copy) as Any) } catch { print("ERR", error) }
+          S
+          swiftc r.swift -o r
+          N="Uyy Çentuğum!.app"
+          for q in none 0081 00c1; do
+            A="/Applications/$N"; [ -d "$A" ] && mv "$A" "old-$q-$RANDOM"
+            ditto m2.4/*.app "$A"
+            [ $q = none ] || xattr -r -w com.apple.quarantine "$q;695f0000;Safari;11111111-2222-3333-4444-555555555555" "$A"
+            [ $q = 0081 ] || { open "$A"; echo "2.4 open $?"; sleep 4; pgrep -f MacOS/Centik > /dev/null && echo "2.4 acik"; }
+            ./r "$A" m2.5/*.app
+            # güncelleyicideki yeniden açma adımı
+            P=$(pgrep -f MacOS/Centik); [ -n "$P" ] && { kill $P; while kill -0 $P 2>/dev/null; do sleep 0.1; done; }
+            echo "== q=$q sonra xattr:"; xattr -l "$A"; plutil -extract CFBundleShortVersionString raw "$A/Contents/Info.plist"; codesign --verify --deep --strict "$A" && echo imza-iyi
+            open "$A"; echo "2.5 open $?"; sleep 6; pgrep -f MacOS/Centik > /dev/null && echo "2.5 ACILDI" || echo "2.5 ACILMADI"
+            pkill -f MacOS/Centik; sleep 1
+          done
