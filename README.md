@@ -98,7 +98,7 @@ cd uyy-centugum
 
 ## Sürüm
 
-Güncel sürüm: **2.3**
+Güncel sürüm: **2.4**
 
 Emoji adları [Unicode CLDR](Licenses/unicode-cldr.txt) verisinden gelir.
 

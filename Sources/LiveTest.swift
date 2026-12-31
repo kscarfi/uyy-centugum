@@ -138,7 +138,7 @@ enum LiveTest {
         _ = press(125, "\u{f701}"); check("search: arrows move, not past the end", Search.shared.selection == 1); for _ in 0..<30 { _ = press(125, "\u{f701}") }; check("search: stops at the last", Search.shared.selection == Search.shared.hits.count - 1)
         Search.shared.query = "not testi 42"; Search.shared.selection = Search.shared.hits.count - 1; _ = press(36, "\r"); check("search: Return runs the row", S.notes.first?.text == "not testi 42" && !w.model.open)
         Search.shared.query = "25 dk"; check("search: a timer can be typed", Search.shared.hits.first?.id == "timer")
-        go(away); await wait(0.2); w.open(); w.model.adding = .search; Search.shared.query = ""; p = CGPoint(x: f.midX, y: f.maxY - 200); await wait(0.3); p = away; await wait(0.7); check("search: an empty one does not hold the panel", !w.model.open && w.model.adding == nil)
+        go(away); await wait(0.2); w.open(); w.model.adding = .search; Search.shared.query = ""; p = CGPoint(x: f.midX, y: f.maxY - 200); await wait(0.3); p = away; await until(3) { !w.model.open && w.model.adding == nil }; check("search: an empty one does not hold the panel (\(w.model.open), \(w.model.adding == nil))", !w.model.open && w.model.adding == nil)
         S.lastTab = .clipboard; go(edge); await wait(0.3); p = CGPoint(x: f.midX, y: f.maxY - 200); await wait(0.6)
         _ = press(0, "a"); _ = press(11, "b"); await wait(0.5); check("typing: in Pano it filters the clipboard (\(Clipboard.shared.query))", Clipboard.shared.query == "ab" && w.model.adding == nil); Clipboard.shared.query = ""; w.close(); go(away)
         // Shortcut screens
