@@ -134,7 +134,7 @@ enum LiveTest {
         Search.shared.sample([.init(path: "/System/Applications/Calculator.app", name: "Hesap Makinesi", keys: ["hesap makinesi", "calculator"]), .init(path: "/System/Applications/Notes.app", name: "Notlar", keys: ["notlar", "notes"])], [.init(id: "1", title: "Hesabım - Banka", url: "https://banka.example/hesap")])
         for (c, k) in [("h", 4), ("e", 14), ("s", 1)] as [(String, UInt16)] { _ = press(k, c) }
         await until { Search.shared.query.count >= 3 }; check("typing: search opens with every letter in order (\(Search.shared.query))", w.model.adding == .search && Search.shared.query == "hes")
-        check("search: app first, then the tab, then what else can be done", Search.shared.hits.map(\.id).starts(with: ["app:/System/Applications/Calculator.app", "tab:1"]) && Search.shared.hits.suffix(3).map(\.id) == ["ask", "web", "note"])
+        check("search: app first, then the tab, then what else can be done (\(Search.shared.hits.map(\.id)))", Search.shared.hits.map(\.id).starts(with: ["app:/System/Applications/Calculator.app", "tab:1"]) && Search.shared.hits.suffix(3).map(\.id) == ["ask", "web", "note"])
         _ = press(125, "\u{f701}"); check("search: arrows move, not past the end", Search.shared.selection == 1); for _ in 0..<30 { _ = press(125, "\u{f701}") }; check("search: stops at the last", Search.shared.selection == Search.shared.hits.count - 1)
         Search.shared.query = "not testi 42"; Search.shared.selection = Search.shared.hits.count - 1; _ = press(36, "\r"); check("search: Return runs the row", S.notes.first?.text == "not testi 42" && !w.model.open)
         Search.shared.query = "25 dk"; check("search: a timer can be typed", Search.shared.hits.first?.id == "timer")

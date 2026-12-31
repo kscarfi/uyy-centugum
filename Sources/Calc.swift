@@ -196,16 +196,16 @@ enum Emoji {
         }
     }()
     /// The ones people mean when several share a word.
-    private static let usual: Set<String> = ["❤️", "✅", "👍", "👎", "😂", "😊", "😍", "🙏", "🎉", "🔥", "👏", "💪", "🚀", "👀", "😢", "🤔", "⚠️", "❌", "⭐", "☕"]
+    private static let usual: [String] = ["❤️", "✅", "👍", "👎", "😂", "😊", "😍", "🙏", "🎉", "🔥", "👏", "💪", "🚀", "👀", "😢", "🤔", "⚠️", "❌", "⭐", "☕"]
     /// `q` is folded. "emoji kalp" asks for emoji only.
     static func find(_ q: String) -> [(Item, Double)] {
         let only = q.hasPrefix("emoji"), w = only ? q.dropFirst(5).trimmingCharacters(in: .whitespaces) : q
         guard w.count >= (only ? 1 : 3) else { return [] }
         return all.enumerated().compactMap { i, e -> (Item, Double, Int)? in
             var s = 0.0
-            let usual = Self.usual.contains(e.char) ? 1.5 : 0
+            let usual = Self.usual.firstIndex(of: e.char).map { 4 - Double($0) * 0.05 } ?? 0
             for (k, t) in e.keys.enumerated() {
-                if t == w { s = max(s, k == 0 ? 72 : 70) } else if t.hasPrefix(w) { s = max(s, 40) } else if only, t.contains(w) { s = max(s, 25) }
+                if t == w { s = max(s, k == 0 ? 72 : 70) } else if t.hasPrefix(w) { s = max(s, 30) } else if only, t.contains(w) { s = max(s, 25) }
             }
             return s > 0 ? (e, (only ? s + 40 : s) + usual, i) : nil
         }.sorted { ($0.1, -$0.2) > ($1.1, -$1.2) }.prefix(only ? 24 : 4).map { ($0.0, $0.1) }

@@ -116,7 +116,7 @@ enum Snapshot {
             }
         }
         func frames(_ w: NotchWindow) {
-            for i in 1...10 { DispatchQueue.main.asyncAfter(deadline: .now() + Double(i) * 0.045) { save(w.panel.contentView!, "\(dir)/s2-close-\(String(format: "%02d", i)).png") } }
+            for i in 1...10 { DispatchQueue.main.asyncAfter(deadline: .now() + Double(i) * 0.03) { save(w.panel.contentView!, "\(dir)/s2-close-\(String(format: "%02d", i)).png") } }
         }
         /// The small card, the closed notch and the separate windows.
         func small() {

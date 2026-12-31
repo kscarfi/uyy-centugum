@@ -107,7 +107,9 @@ struct NotchView: View {
         let shape = NotchShape(top: model.open ? 10 : model.hasNotch || live != nil ? 6 : 0, bottom: corner)
         ZStack(alignment: .top) {
             shape.fill(.black).shadow(color: .black.opacity(model.open ? 0.5 : 0), radius: 18, y: 8)
-            Group {
+            // A real container, not a Group: what is leaving keeps its last size, so the
+            // clip that follows the shape has to belong to something that stays.
+            ZStack(alignment: .top) {
             if model.open {
                 Panel(model: model)
                     .frame(width: Metrics.width, height: size.height, alignment: .top)
