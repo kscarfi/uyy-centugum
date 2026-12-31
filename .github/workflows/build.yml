@@ -22,8 +22,42 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
+      # Apple imzası için depo ayarlarında şu sırlar gerekir: DEVELOPER_ID_P12 (base64), DEVELOPER_ID_PASSWORD,
+      # NOTARY_KEY (.p8 içeriği), NOTARY_KEY_ID, NOTARY_ISSUER. Yoksa bu adımlar atlanır.
+      - name: Apple sertifikasını hazırla
+        env:
+          P12: ${{ secrets.DEVELOPER_ID_P12 }}
+          P12_PASSWORD: ${{ secrets.DEVELOPER_ID_PASSWORD }}
+        run: |
+          [[ -n "$P12" ]] || { echo "Apple sertifikası yok, yerel imza kullanılacak."; exit 0; }
+          K="$RUNNER_TEMP/imza.keychain-db"; KP=$(uuidgen)
+          base64 -D <<< "$P12" > "$RUNNER_TEMP/imza.p12"
+          security create-keychain -p "$KP" "$K"; security set-keychain-settings -lut 3600 "$K"; security unlock-keychain -p "$KP" "$K"
+          security import "$RUNNER_TEMP/imza.p12" -k "$K" -P "$P12_PASSWORD" -T /usr/bin/codesign
+          security set-key-partition-list -S apple-tool:,apple: -s -k "$KP" "$K" > /dev/null
+          security list-keychains -d user -s "$K" login.keychain-db
+          unlink "$RUNNER_TEMP/imza.p12"
+          ID=$(security find-identity -v -p codesigning "$K" | awk -F'"' '/Developer ID Application/ { print $2; exit }')
+          [[ -n "$ID" ]] || { echo "Dosyada Developer ID Application sertifikası bulunamadı."; exit 1; }
+          echo "CENTIK_SIGN=$ID" >> "$GITHUB_ENV"
+
       - name: Derle
         run: ./build.sh dmg
+
+      - name: Apple'a onaylat
+        if: env.CENTIK_SIGN != ''
+        env:
+          NOTARY_KEY: ${{ secrets.NOTARY_KEY }}
+          NOTARY_KEY_ID: ${{ secrets.NOTARY_KEY_ID }}
+          NOTARY_ISSUER: ${{ secrets.NOTARY_ISSUER }}
+        run: |
+          D="build/Uyy Çentuğum!.dmg"
+          printf '%s' "$NOTARY_KEY" > "$RUNNER_TEMP/onay.p8"
+          codesign --timestamp -s "$CENTIK_SIGN" "$D"
+          xcrun notarytool submit "$D" --key "$RUNNER_TEMP/onay.p8" --key-id "$NOTARY_KEY_ID" --issuer "$NOTARY_ISSUER" --wait --timeout 20m
+          unlink "$RUNNER_TEMP/onay.p8"
+          xcrun stapler staple "$D"
+          spctl --assess --type open --context context:primary-signature -v "$D"
 
       - name: Test et
         env:
