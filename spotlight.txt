@@ -1,0 +1,4 @@
+swift runtime: backtrace-on-crash is not supported for privileged executables.
+/:
+	Indexing enabled. 
+Spotlight: 65 sn, buldu:        0
