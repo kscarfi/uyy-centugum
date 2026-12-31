@@ -114,7 +114,7 @@ final class Snapper: ObservableObject {
 
     /// Starts or stops with the setting and the permission.
     func update() {
-        let want = Settings.shared.windowSnap && Access.trusted()
+        let want = Settings.shared.windowSnap && Access.trusted() && !LaunchGuard.shared.safe
         guard want != active else { return }
         active = want
         if want {

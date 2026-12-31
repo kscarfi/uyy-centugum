@@ -55,9 +55,13 @@ jobs:
           git -c user.name=github-actions -c user.email=41898282+github-actions[bot]@users.noreply.github.com commit -qm "Kurulum penceresi"
           git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" "kurulum-$GITHUB_REF_NAME"
 
+  # İki makinede aynı anda: ekran görüntüleri ve canlı testler birbirini beklemez.
   ekranlar:
     runs-on: macos-26
     timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix: { parca: [ekranlar, canli] }
     steps:
       - uses: actions/checkout@v7
       # Yayınlanan sürüm gibi optimize edilir: bazı hatalar yalnızca öyle ortaya çıkıyor.
@@ -67,17 +71,20 @@ jobs:
         run: |
           A="build/Uyy Çentuğum!.app/Contents/MacOS/Centik"; mkdir -p out
           run() { "$@" > "out/$N.txt" 2>&1 & P=$!; for _ in $(seq "$S"); do kill -0 $P 2> /dev/null || return 0; sleep 1; done; echo "süre doldu" >> "out/$N.txt"; kill $P; }
+          if [[ ${{ matrix.parca }} == ekranlar ]]; then
           N=ekran-1 S=100 run "$A" --snapshot "$PWD/out"
           N=ekran-2 S=100 run "$A" --snapshot "$PWD/out" new
           mkdir -p out/en; N=ekran-en S=100 run "$A" --snapshot "$PWD/out/en" --en
+          else
           defaults write com.apple.universalaccess reduceMotion -bool false || true
           N=kapanis S=30 run "$A" --snapshot "$PWD/out" closing
           N=canli-hover S=90 run "$A" --livetest hover "$PWD/out/canli-1.txt"
           N=canli-flow S=90 run "$A" --livetest flow "$PWD/out/canli-2.txt"
+          fi
           tail -n 200 out/*.txt
       - name: Görüntüleri dala koy
         if: always()
         run: |
-          cd out && git init -q -b "ekranlar-$GITHUB_REF_NAME" && git add -A
+          cd out && git init -q -b "${{ matrix.parca }}-$GITHUB_REF_NAME" && git add -A
           git -c user.name=github-actions -c user.email=41898282+github-actions[bot]@users.noreply.github.com commit -qm "Ekran görüntüleri"
-          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" "ekranlar-$GITHUB_REF_NAME"
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" "${{ matrix.parca }}-$GITHUB_REF_NAME"

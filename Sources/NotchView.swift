@@ -104,7 +104,7 @@ struct NotchView: View {
         guard model.hasNotch else { return nil }
         return media.track?.playing == true ? .music : nil
     }
-    private var wave: Bool { switch live { case .music, .news(.track): true; default: false } }
+    private var wave: Bool { if LaunchGuard.shared.safe { return false }; switch live { case .music, .news(.track): true; default: false } }
     private var bar: CGFloat { model.hasNotch ? model.closedSize.height : 30 }
     private var size: CGSize {
         if model.open { return CGSize(width: Metrics.width, height: Metrics.height(model, dock: settings.showDock)) }
