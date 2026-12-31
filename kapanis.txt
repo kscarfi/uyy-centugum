@@ -1,0 +1,7 @@
+swift runtime: backtrace-on-crash is not supported for privileged executables.
+swift runtime: backtrace-on-crash is not supported for privileged executables.
+key true
+key after false
+IOServiceMatchingfailed for: AppleM2ScalerParavirtDriver
+frames 299
+closed at 4.00414502620697
