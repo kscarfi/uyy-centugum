@@ -5,7 +5,7 @@ cd "$(dirname "$0")"
 NAME="Uyy Çentuğum!"
 B="$PWD/build"; W="$B/work"; APP="$B/$NAME.app"
 mkdir -p "$W"; rm -rf "$APP"
-OPT=-O; [[ "${1:-}" == dev ]] && OPT="-Onone -DDEV"   # "dev" builds faster
+OPT=-O; [[ "${1:-}" == dev ]] && OPT="${CENTIK_OPT:--Onone} -DDEV"   # "dev" builds faster
 FLAGS=($OPT -enable-bare-slash-regex -swift-version 5 -target arm64-apple-macos14.0 -module-cache-path "$W/cache")
 # Some Command Line Tools installs keep an old duplicate module map that breaks
 # every Swift build. Hide it for this build only; nothing on the system changes.

@@ -346,6 +346,8 @@ struct Equalizer: NSViewRepresentable {
             seen = window.map { NotificationCenter.default.addObserver(forName: NSWindow.didChangeOcclusionStateNotification, object: $0, queue: .main) { [weak self] _ in self?.play() } }
             play()
         }
+        /// Where the bars are on screen right now.
+        var heights: [CGFloat] { bars.compactMap { $0.presentation()?.transform.m22 } }
         var playing: Bool { !bars.isEmpty && bars.allSatisfy { $0.animation(forKey: "level") != nil } }
         func play() {
             guard window != nil else { return }

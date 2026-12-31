@@ -76,6 +76,9 @@ jobs:
           codesign --verify --deep --strict "build/Uyy Çentuğum!.app"
           CENTIK_DMG="$PWD/build/Uyy Çentuğum!.dmg" "build/Uyy Çentuğum!.app/Contents/MacOS/Centik" --selftest
 
+      - name: Yayınlanacak uygulamayı aç
+        run: bash .github/acilis.sh "build/Uyy Çentuğum!.dmg"
+
       - name: Yeni sürümse yayınla
         env:
           GH_TOKEN: ${{ github.token }}
