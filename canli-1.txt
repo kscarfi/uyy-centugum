@@ -1,0 +1,39 @@
+ok   Apple Virtual: panel sits at top centre
+ok   Apple Virtual: clicks pass through while closed
+ok   Apple Virtual: quick pass does not open
+ok   Apple Virtual: resting at the very edge opens
+ok   Apple Virtual: stays open inside
+ok   Apple Virtual: does not close at once
+ok   Apple Virtual: closes after leaving
+ok   Apple Virtual: pinned stays open
+ok   Apple Virtual: Esc on the notch does not reopen it
+ok   Apple Virtual: opens again after leaving
+ok   Apple Virtual: dragging past does not open
+ok   Apple Virtual: dragging a file opens the shelf
+ok   Apple Virtual: dragging an app opens without the shelf
+ok   Apple Virtual: sensor covers only the notch
+ok   Apple Virtual: pinned survives actions
+ok   Apple Virtual: unpinned closes after actions
+ok   Apple Virtual: menu bar beside it does not open
+ok   strip: added where dropped
+ok   strip: dropping an existing one moves it
+ok   strip: reorder
+ok   strip: remove
+ok   strip: undo puts it back in place
+ok   strip: magnified icons do not overlap
+ok   strip: many icons still fit
+ok   drag: reorders (["b", "C", "a", "D"])
+ok   drag: out and held removes (["b", "a", "D"])
+ok   drag: icon at the pointer is gone
+ok   drag: strip still works afterwards (["a", "b", "D"])
+ok   timer: runs
+FAIL timer: pause keeps the rest
+ok   timer: ends and says so
+ok   keyboard: shortcut gives the panel the keyboard
+ok   keyboard: cmd-2 changes tab
+ok   keyboard: clipboard search is focused
+ok   add: screen survives leaving and clicking away
+ok   add: arrows are left to the text field
+ok   add: Esc goes back first
+ok   keyboard: Esc closes and gives the keyboard back
+failed: 1
