@@ -23,6 +23,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         Snapper.shared.update()
         Devices.shared.start()
         Updates.shared.start()
+        if CommandLine.arguments.contains("--acilis") { LaunchCheck.run(); return }
         if !Settings.shared.toured {
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) { Notches.shared.openHere() }
         } else if Permission.shared.lost {
@@ -66,6 +67,31 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         NSApp.mainMenu = main
     }
     @objc private func showSettings() { SettingsWindow.show() }
+}
+
+/// Run on the finished app before every release: it has to start, stay up, and move the sound wave.
+/// Drawing problems only show here, because the released build is optimized and the test builds are not.
+enum LaunchCheck {
+    static func run() {
+        let w = NSWindow(contentRect: NSRect(x: 80, y: 80, width: 60, height: 40), styleMask: [.borderless], backing: .buffered, defer: false)
+        let bars = Equalizer.Bars()
+        bars.frame = NSRect(x: 20, y: 13, width: 18, height: 14)
+        w.contentView?.wantsLayer = true
+        w.contentView?.addSubview(bars)
+        w.orderFrontRegardless()
+        var seen: [[CGFloat]] = []
+        for i in 0..<8 { DispatchQueue.main.asyncAfter(deadline: .now() + 1 + Double(i) * 0.13) { seen.append(bars.heights) } }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 5) {
+            let moved = seen.count == 8 && (0..<4).allSatisfy { b in
+                let h = seen.compactMap { $0.count == 4 ? $0[b] : nil }
+                return h.count == 8 && h.max()! - h.min()! > 0.1
+            }
+            print(moved ? "acilis tamam" : "ses dalgasi oynamadi \(seen)")
+            fflush(stdout)
+            Media.shared.stop()
+            exit(moved ? 0 : 1)
+        }
+    }
 }
 
 let delegate = AppDelegate()

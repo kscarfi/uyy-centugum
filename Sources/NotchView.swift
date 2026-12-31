@@ -346,12 +346,27 @@ struct Equalizer: NSViewRepresentable {
             seen = window.map { NotificationCenter.default.addObserver(forName: NSWindow.didChangeOcclusionStateNotification, object: $0, queue: .main) { [weak self] _ in self?.play() } }
             play()
         }
+        /// Where the bars are on screen right now.
+        var heights: [CGFloat] { bars.compactMap { $0.presentation()?.transform.m22 } }
         var playing: Bool { !bars.isEmpty && bars.allSatisfy { $0.animation(forKey: "level") != nil } }
+        /// A plain Foundation array. A constant Swift array is only turned into one while the system
+        /// draws, and in optimized builds that crashed the app on some Macs (2.5).
+        private static func level(_ i: Int) -> NSArray {
+            let all = NSMutableArray()
+            func add(_ v: Double...) { for x in v { all.add(NSNumber(value: x)) } }
+            switch i {
+            case 0: add(0.3, 0.9, 0.45, 1, 0.3)
+            case 1: add(0.8, 0.35, 1, 0.5, 0.8)
+            case 2: add(0.45, 1, 0.3, 0.75, 0.45)
+            default: add(0.7, 0.3, 0.85, 0.4, 0.7)
+            }
+            return all
+        }
         func play() {
             guard window != nil else { return }
             for (i, b) in bars.enumerated() where b.animation(forKey: "level") == nil {
                 let a = CAKeyframeAnimation(keyPath: "transform.scale.y")
-                a.values = [[0.3, 0.9, 0.45, 1, 0.3], [0.8, 0.35, 1, 0.5, 0.8], [0.45, 1, 0.3, 0.75, 0.45], [0.7, 0.3, 0.85, 0.4, 0.7]][i]
+                a.setValue(Self.level(i), forKey: "values")
                 a.duration = [1.1, 0.95, 1.25, 1.05][i]
                 a.calculationMode = .cubic
                 a.repeatCount = .infinity
