@@ -38,7 +38,7 @@ final class Agenda: ObservableObject {
                 .filter { $0.status != .canceled }
                 .sorted { ($0.isAllDay ? 0 : 1, $0.startDate) < ($1.isAllDay ? 0 : 1, $1.startDate) }
                 .map { e in
-                    Item(id: "\(e.eventIdentifier ?? "")\(e.startDate.timeIntervalSince1970)", title: e.title ?? "Adsız", start: e.startDate, end: e.endDate,
+                    Item(id: "\(e.eventIdentifier ?? "")\(e.startDate.timeIntervalSince1970)", title: e.title ?? L("Adsız"), start: e.startDate, end: e.endDate,
                          allDay: e.isAllDay, color: Color(nsColor: e.calendar.color), join: Self.meeting([e.url?.absoluteString, e.location, e.notes]))
                 }
             DispatchQueue.main.async { if self.items != found { self.items = found }; Meetings.shared.plan() }

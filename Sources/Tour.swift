@@ -33,12 +33,12 @@ struct TourView: View {
             .id(page).transition(reduceMotion ? .opacity : .slide(forward))
             ZStack {
                 HStack(spacing: 7) { ForEach(0..<Self.count, id: \.self) { i in Capsule().fill(.white.opacity(i == page ? 0.9 : 0.28)).frame(width: i == page ? 16 : 6, height: 6) } }
-                    .accessibilityElement().accessibilityLabel("Sayfa \(page + 1) / \(Self.count)")
+                    .accessibilityElement().accessibilityLabel(L("Sayfa \(page + 1) / \(Self.count)"))
                 HStack {
-                    if page > 0 { Button("Geri") { go(-1) }.buttonStyle(PillButton()) } else { Button("Geç") { finish() }.buttonStyle(PillButton()).help("Tanıtımı atla") }
+                    if page > 0 { Button(L("Geri")) { go(-1) }.buttonStyle(PillButton()) } else { Button(L("Geç")) { finish() }.buttonStyle(PillButton()).help(L("Tanıtımı atla")) }
                     Spacer()
-                    if page > 0, page < Self.count - 1 { Button("Geç") { finish() }.buttonStyle(.plain).foregroundStyle(Theme.secondary).padding(.trailing, 8) }
-                    Button(page == Self.count - 1 ? "Başla" : "Devam") { if page == Self.count - 1 { finish() } else { next() } }
+                    if page > 0, page < Self.count - 1 { Button(L("Geç")) { finish() }.buttonStyle(.plain).foregroundStyle(Theme.secondary).padding(.trailing, 8) }
+                    Button(page == Self.count - 1 ? L("Başla") : L("Devam")) { if page == Self.count - 1 { finish() } else { next() } }
                         .buttonStyle(PillButton(prominent: true)).keyboardShortcut(.defaultAction)
                 }
             }
@@ -62,10 +62,10 @@ struct TourView: View {
     private var hello: some View {
         VStack(spacing: 11) {
             Image(nsImage: NSApp.applicationIconImage).resizable().frame(width: 84, height: 84).accessibilityHidden(true)
-            Text(settings.veteran ? "Çentuğum'da yenilikler var" : "Uyy, Çentuğum hazır!").font(.title.weight(.semibold))
-            Text("İmleci ekranın üst ortasındaki \(model.hasNotch ? "çentiğe" : "siyah çizgiye") götür, bu panel açılır.\nUzaklaşınca kendiliğinden kapanır.")
+            Text(settings.veteran ? L("Çentuğum'da yenilikler var") : L("Uyy, Çentuğum hazır!")).font(.title.weight(.semibold))
+            Text(L("İmleci ekranın üst ortasındaki \(model.hasNotch ? L("çentiğe") : L("siyah çizgiye")) götür, bu panel açılır.\nUzaklaşınca kendiliğinden kapanır."))
                 .multilineTextAlignment(.center).foregroundStyle(Theme.secondary).lineSpacing(3)
-            Toggle("Mac açılınca Çentuğum da başlasın", isOn: $login).toggleStyle(.checkbox).padding(.top, 4)
+            Toggle(L("Mac açılınca Çentuğum da başlasın"), isOn: $login).toggleStyle(.checkbox).padding(.top, 4)
             if let message { Text(message).font(.callout).foregroundStyle(Theme.warn).multilineTextAlignment(.center) }
         }
         .font(.body)
@@ -73,21 +73,21 @@ struct TourView: View {
 
     private var inside: some View {
         VStack(spacing: 14) {
-            title("Neler yapar?", "Hepsi bir hareket uzağında.")
+            title(L("Neler yapar?"), L("Hepsi bir hareket uzağında."))
             LazyVGrid(columns: [GridItem(.flexible(), spacing: 10), GridItem(.flexible(), spacing: 10)], spacing: 10) {
-                fact("doc.on.clipboard", "Kopyaladıkların durur", "Pano'da ara, türüne göre süz, yeniden yapıştır.")
-                fact("magnifyingglass", "Yazman yeterli", "Uygulama, dosya, emoji bulur. 1250 * 1,20 yaz, hesaplar.")
-                fact("tray.full", "Dosyanı çentiğe bırak", "Raf taşır. Son indirdiklerin de yanında.")
-                fact("dock.rectangle", "Şeridin senin", "Uygulama sürükle, sekme ve sohbet sabitle.")
-                fact("cable.connector", "Haberin olur", "Monitör, fare, toplantı ve Claude limiti çentikte.")
-                fact("macwindow.on.rectangle", "Pencereyi çentiğe sürükle", "Çıkan düzenlerden birine bırak, yerleşir.")
+                fact("doc.on.clipboard", L("Kopyaladıkların durur"), L("Pano'da ara, türüne göre süz, yeniden yapıştır."))
+                fact("magnifyingglass", L("Yazman yeterli"), L("Uygulama, dosya, emoji bulur. 1250 * 1,20 yaz, hesaplar."))
+                fact("tray.full", L("Dosyanı çentiğe bırak"), L("Raf taşır. Son indirdiklerin de yanında."))
+                fact("dock.rectangle", L("Şeridin senin"), L("Uygulama sürükle, sekme ve sohbet sabitle."))
+                fact("cable.connector", L("Haberin olur"), L("Monitör, fare, toplantı ve Claude limiti çentikte."))
+                fact("macwindow.on.rectangle", L("Pencereyi çentiğe sürükle"), L("Çıkan düzenlerden birine bırak, yerleşir."))
             }
         }
     }
     private func fact(_ icon: String, _ t: String, _ d: String) -> some View {
         HStack(spacing: 11) {
             Glyph(icon, size: 17).frame(width: 28)
-            VStack(alignment: .leading, spacing: 2) { Text(t).font(.callout.weight(.semibold)); Text(d).font(.subheadline).foregroundStyle(Theme.secondary).lineLimit(2).fixedSize(horizontal: false, vertical: true) }
+            VStack(alignment: .leading, spacing: 2) { Text(t).font(.callout.weight(.semibold)); Text(d).font(.callout).foregroundStyle(Theme.secondary).lineLimit(2).fixedSize(horizontal: false, vertical: true) }
             Spacer(minLength: 0)
         }
         .padding(.horizontal, 12).frame(maxWidth: .infinity).frame(height: 62)
@@ -96,25 +96,25 @@ struct TourView: View {
 
     private var connect: some View {
         VStack(spacing: 14) {
-            title("İstediklerini bağla", "Hiçbiri zorunlu değil. Sonra Ayarlar'dan da açabilirsin.")
+            title(L("İstediklerini bağla"), L("Hiçbiri zorunlu değil. Sonra Ayarlar'dan da açabilirsin."))
             Connections(model: model)
         }
     }
 
     private var keys: some View {
         VStack(spacing: 14) {
-            title("Kısayollar", "Her uygulamada çalışır.")
+            title(L("Kısayollar"), L("Her uygulamada çalışır."))
             LazyVGrid(columns: [GridItem(.flexible(), spacing: 10), GridItem(.flexible(), spacing: 10)], spacing: 8) {
-                key(["⌃", "⌥", "N"], "Paneli aç")
-                key(["⌃", "⌥", "F"], "Her yerde ara")
-                key(["⌃", "⌥", "V"], "Pano geçmişi")
-                key(["⌃", "⌥", "K"], "Hızlı not")
-                key(["⌃", "⌥", "C"], "Seçili metin, Claude ile")
-                key(["⌃", "⌥", "S"], "Sıralı yapıştırma")
-                key(["⌃", "⌥", "←"], "Pencereyi yerleştir")
-                key(["⌘", ","], "Panelde Ayarlar")
+                key(["⌃", "⌥", "N"], L("Paneli aç"))
+                key(["⌃", "⌥", "F"], L("Her yerde ara"))
+                key(["⌃", "⌥", "V"], L("Pano geçmişi"))
+                key(["⌃", "⌥", "K"], L("Hızlı not"))
+                key(["⌃", "⌥", "C"], L("Seçili metin, Claude ile"))
+                key(["⌃", "⌥", "S"], L("Sıralı yapıştırma"))
+                key(["⌃", "⌥", "←"], L("Pencereyi yerleştir"))
+                key(["⌘", ","], L("Panelde Ayarlar"))
             }
-            Text("Çentikte iki parmakla kaydır: ses. ⌥ basılıyken: parlaklık.").font(.callout).foregroundStyle(Theme.secondary)
+            Text(L("Çentikte iki parmakla kaydır: ses. ⌥ basılıyken: parlaklık.")).font(.callout).foregroundStyle(Theme.secondary)
         }
     }
     private func key(_ caps: [String], _ what: String) -> some View {
@@ -143,31 +143,31 @@ private struct Connections: View {
 
     var body: some View {
         VStack(spacing: 8) {
-            row("accessibility", .blue, "Erişilebilirlik", permission.lost ? "Güncellemeden sonra yenilenmesi gerekiyor." : "Yapıştırma, pencere yerleştirme ve seçili metin için.",
-                done: permission.granted, busy: permission.waiting, button: permission.lost ? "Yenile" : "İzin Ver") { model.close(); permission.request(open: true) }
-            row("calendar", .red, "Takvim", "Toplantı yaklaşınca haber verir, tek tıkla katılırsın.",
-                done: agenda.access == .granted, button: agenda.access == .denied ? "Ayarları Aç" : "Bağla") { agenda.connect() }
+            row("accessibility", .blue, L("Erişilebilirlik"), permission.lost ? L("Güncellemeden sonra yenilenmesi gerekiyor.") : L("Yapıştırma, pencere yerleştirme ve seçili metin için."),
+                done: permission.granted, busy: permission.waiting, button: permission.lost ? L("Yenile") : L("İzin Ver")) { model.close(); permission.request(open: true) }
+            row("calendar", .red, L("Takvim"), L("Toplantı yaklaşınca haber verir, tek tıkla katılırsın."),
+                done: agenda.access == .granted, button: agenda.access == .denied ? L("Ayarları Aç") : L("Bağla")) { agenda.connect() }
             row(Brand.claude.rawValue, Brand.claude.tint, "Claude", claudeText, done: [.ready, .noLimits].contains(claude.state), busy: [.signingIn, .loading].contains(claude.state),
-                button: claude.state == .noCLI ? "Nasıl Kurulur" : "Giriş Yap") { if claude.state == .noCLI { claude.openInstallGuide() } else { claude.signIn() } }
-            row("arrow.down.circle.fill", .teal, "İndirilenler", "Son inen dosyalar Raf'ta hazır durur.",
-                done: downloads.state == .ready, button: downloads.state == .denied ? "Ayarları Aç" : "Göster") { if downloads.state == .denied { Downloads.openPermission() } else { downloads.connect() } }
+                button: claude.state == .noCLI ? L("Nasıl Kurulur") : L("Giriş Yap")) { if claude.state == .noCLI { claude.openInstallGuide() } else { claude.signIn() } }
+            row("arrow.down.circle.fill", .teal, L("İndirilenler"), L("Son inen dosyalar Raf'ta hazır durur."),
+                done: downloads.state == .ready, button: downloads.state == .denied ? L("Ayarları Aç") : L("Göster")) { if downloads.state == .denied { Downloads.openPermission() } else { downloads.connect() } }
         }
         .animation(Motion.tab, value: permission.granted)
         .onAppear { permission.check(); claude.refresh() }
     }
     private var claudeText: String {
         switch claude.state {
-        case .noCLI: "Limitler Claude Code üzerinden okunur, önce onu kur."
-        case .signingIn: "Tarayıcıda girişi tamamla."
-        default: "Kullanım limitlerin çentikte. Şifren Çentuğum'a gelmez."
+        case .noCLI: L("Limitler Claude Code üzerinden okunur, önce onu kur.")
+        case .signingIn: L("Tarayıcıda girişi tamamla.")
+        default: L("Kullanım limitlerin çentikte. Şifren Çentuğum'a gelmez.")
         }
     }
     private func row(_ icon: String, _ tint: Color, _ name: String, _ why: String, done: Bool, busy: Bool = false, button: String, _ run: @escaping () -> Void) -> some View {
         HStack(spacing: 12) {
             Glyph(icon, size: 15).foregroundStyle(.white).frame(width: 30, height: 30).background(RoundedRectangle(cornerRadius: 8, style: .continuous).fill(tint.gradient))
-            VStack(alignment: .leading, spacing: 1) { Text(name).font(.callout.weight(.semibold)); Text(why).font(.subheadline).foregroundStyle(Theme.secondary).lineLimit(1) }
+            VStack(alignment: .leading, spacing: 1) { Text(name).font(.callout.weight(.semibold)); Text(why).font(.callout).foregroundStyle(Theme.secondary).lineLimit(1) }
             Spacer(minLength: 8)
-            if done { Image(systemName: "checkmark.circle.fill").font(.system(size: 18)).foregroundStyle(.green).transition(.pop).accessibilityLabel("Bağlı") }
+            if done { Image(systemName: "checkmark.circle.fill").font(.system(size: 18)).foregroundStyle(.green).transition(.pop).accessibilityLabel(L("Bağlı")) }
             else { if busy { ProgressView().controlSize(.small) }; Button(button, action: run).buttonStyle(PillButton()) }
         }
         .padding(.horizontal, 12).frame(height: 48).background(RoundedRectangle(cornerRadius: Theme.radius, style: .continuous).fill(Theme.card))

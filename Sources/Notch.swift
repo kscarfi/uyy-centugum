@@ -43,7 +43,11 @@ final class NotchModel: ObservableObject {
         resting = w
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.15, execute: w)
     }
-    var holds: Bool { switch adding { case nil, .search, .note: false; default: true } }
+    /// The cards carry numbers: opened from the keyboard, and nothing typed yet.
+    func numbered(_ s: Settings) -> Bool {
+        keyboard && adding == nil && s.toured && s.lastTab == .clipboard && s.visibleTabs.contains(.clipboard) && Clipboard.shared.query.isEmpty && !UserDefaults.standard.bool(forKey: "clipShowsSnippets")
+    }
+    var holds: Bool { switch adding { case nil, .search, .note, .mirror: false; default: true } }
     /// Closes after an action, unless the user pinned the panel open.
     func dismiss(after s: Double = 0) {
         guard !pinned else { return }
@@ -92,6 +96,7 @@ final class NotchPanel: NSPanel {
         isMovable = false
         hidesOnDeactivate = false
         isReleasedWhenClosed = false
+        allowsToolTipsWhenApplicationIsInactive = true // we never are the active app
         becomesKeyOnlyIfNeeded = false // a click takes the keyboard; hovering never does
         appearance = NSAppearance(named: .darkAqua)
     }
@@ -160,6 +165,8 @@ final class NotchWindow {
     private var scroll: Any?
     private var swipe: CGFloat = 0
     private var hotSince = Date.now
+    private var cardUntil: Date? // while a question is up
+    private var dropped: Date?   // when a dragged file was let go
     private var openedAt = Date.now
     private var waiting: [NSEvent] = [] // typed before the search field was ready
 
@@ -236,7 +243,7 @@ final class NotchWindow {
 
     private var canPeek: Bool {
         let s = Settings.shared
-        return s.miniPlayer && s.toured && Activities.shared.tab == nil && (Media.shared.track?.playing == true || Meetings.shared.phase != nil)
+        return s.miniPlayer && s.toured && Activities.shared.tab == nil && (Media.shared.track?.playing == true || Meetings.shared.phase != nil) || Recorder.shared.on
     }
     /// The small card. Staying on the notch opens the rest.
     func peek() {
@@ -247,6 +254,16 @@ final class NotchWindow {
         panel.ignoresMouseEvents = false
         model.peek = true
         Haptic.tap()
+        startWatching()
+    }
+
+    /// A card that comes by itself, to ask something. It leaves if nobody looks at it.
+    func showCard() {
+        guard !model.open, !model.peek else { return }
+        Activities.shared.clear()
+        outsideSince = nil; cardUntil = .now + 15
+        panel.ignoresMouseEvents = false
+        model.peek = true
         startWatching()
     }
 
@@ -270,7 +287,8 @@ final class NotchWindow {
     func open(keyboard: Bool = false) {
         guard !model.open else { return }
         dwell?.cancel(); dwell = nil; model.hinting = false
-        if model.peek { stopWatching(); model.peek = false }
+        if model.peek { stopWatching(); model.peek = false; cardUntil = nil; UpdateAsk.shared.done() }
+        dropped = nil
         if !model.holds { model.adding = nil }
         Notches.shared.closeAll(except: self)
         Snapper.shared.update()
@@ -300,6 +318,7 @@ final class NotchWindow {
         if panel.isKeyWindow { panel.makeFirstResponder(nil); KeyRelay.shared.giveBack(from: panel) }
         model.open = false
         model.peek = false
+        if cardUntil != nil { cardUntil = nil; DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) { UpdateAsk.shared.done() } } // after it has gone
         model.pinned = false
         model.receiving = false
         armed = !hotZone.contains(Pointer.location())
@@ -361,6 +380,14 @@ final class NotchWindow {
 
     private func checkOutside() {
         let p = Pointer.location()
+        if model.peek, let until = cardUntil {
+            if peekZone.contains(p) || Updates.shared.busy { cardUntil = max(until, .now + 4) } else if until < .now { close() }
+            return
+        }
+        // Let go somewhere else, or given up: the three places are no longer needed.
+        if model.receiving {
+            if Pointer.buttons() != 0 { dropped = nil } else if let d = dropped { if Date.now.timeIntervalSince(d) > 0.5 { model.receiving = false; dropped = nil } } else { dropped = .now }
+        }
         if model.peek {
             if hotZone.contains(p) { outsideSince = nil; if Date.now.timeIntervalSince(hotSince) > 0.7 { open() }; return }
             hotSince = .now
@@ -406,7 +433,7 @@ final class NotchWindow {
     }
 
     func clickedOutside(_ p: CGPoint) {
-        if model.peek, !peekZone.contains(p) { close(); return }
+        if model.peek { if cardUntil == nil, !peekZone.contains(p) { close() }; return }
         if Flyout.shared.holds(p) { return }
         if model.open, !model.pinned, !model.holds, !Notches.shared.held, !openZone.contains(p) { close() }
     }
@@ -450,6 +477,11 @@ final class Notches {
         if let tab, s.visibleTabs.contains(tab) { s.lastTab = tab }
         openHere()
     }
+    /// Shows a question on the screen the user is on.
+    func showCard() {
+        let p = Pointer.location()
+        (windows.first { NSMouseInRect(p, $0.screen.frame, false) } ?? windows.first)?.showCard()
+    }
     func openHere() {
         let p = Pointer.location()
         (windows.first { NSMouseInRect(p, $0.screen.frame, false) } ?? windows.first)?.open(keyboard: true)
@@ -488,6 +520,11 @@ final class Notches {
             default: break
             }
         }
+        // 1 to 9 paste the numbered cards, when the history was opened with its shortcut.
+        if mods.isEmpty, w.model.numbered(s), let n = e.charactersIgnoringModifiers.flatMap({ Int($0) }), n > 0, Clipboard.shared.filtered.indices.contains(n - 1), !w.isWaiting {
+            Haptic.tap()
+            Clipboard.shared.deliver(Clipboard.shared.filtered[n - 1], w.model, paste: true); return true
+        }
         if mods.subtracting(.shift).isEmpty, w.isWaiting { w.type(e); return true }
         if s.typeToSearch, s.toured, w.model.adding == nil, mods.subtracting(.shift).isEmpty, !(w.panel.firstResponder is NSText),
            let c = e.characters, c.count == 1, let ch = c.first, ch.isLetter || ch.isNumber { w.type(e); return true }
@@ -518,8 +555,8 @@ final class Notches {
         o.directoryURL = URL(fileURLWithPath: "/Applications")
         o.allowedContentTypes = [.applicationBundle]
         o.allowsMultipleSelection = multiple
-        o.prompt = multiple ? "Ekle" : "Seç"
-        o.message = multiple ? "Eklenecek uygulamaları seç" : "Yerine geçecek uygulamayı seç"
+        o.prompt = multiple ? L("Ekle") : L("Seç")
+        o.message = multiple ? L("Eklenecek uygulamaları seç") : L("Yerine geçecek uygulamayı seç")
         o.level = NSWindow.Level(rawValue: NSWindow.Level.mainMenu.rawValue + 4)
         modal = true
         NSApp.activate(ignoringOtherApps: true)

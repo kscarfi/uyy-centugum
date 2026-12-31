@@ -20,7 +20,8 @@ mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
 swiftc "${FLAGS[@]}" -j 8 -Xlinker -platform_version -Xlinker macos -Xlinker 14.0 -Xlinker 26.0 Sources/*.swift -o "$APP/Contents/MacOS/Centik" & P1=$!
 clang -fobjc-arc -dynamiclib -arch arm64 -arch arm64e -mmacosx-version-min=14.0 -framework Foundation Helper/NowPlaying.m -o "$APP/Contents/Resources/NowPlaying.dylib" & P2=$!
 wait $P1; wait $P2
-cp Helper/nowplaying.pl Resources/emoji-tr.txt "$APP/Contents/Resources/"
+cp Helper/nowplaying.pl Resources/emoji-tr.txt Resources/emoji-en.txt Resources/en.txt "$APP/Contents/Resources/"
+cp -R Resources/tr.lproj Resources/en.lproj "$APP/Contents/Resources/"
 cp Resources/Info.plist "$APP/Contents/Info.plist"
 # Test builds get their own identity, so they never touch the installed app's data.
 [[ "${1:-}" == dev ]] && plutil -replace CFBundleIdentifier -string app.centik.Centik.dev "$APP/Contents/Info.plist"

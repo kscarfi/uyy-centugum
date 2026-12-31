@@ -58,15 +58,15 @@ enum Place: String, CaseIterable {
     static let main: [Place] = [.full, .left, .right, .third1, .third2, .third3]
     var title: String {
         switch self {
-        case .full: "Tam"
-        case .left: "Sol yarı"
-        case .right: "Sağ yarı"
-        case .third1: "Sol ⅓"
-        case .third2: "Orta ⅓"
-        case .third3: "Sağ ⅓"
-        case .twoLeft: "Sol ⅔"
-        case .twoRight: "Sağ ⅔"
-        case .centre: "Orta"
+        case .full: L("Tam")
+        case .left: L("Sol yarı")
+        case .right: L("Sağ yarı")
+        case .third1: L("Sol ⅓")
+        case .third2: L("Orta ⅓")
+        case .third3: L("Sağ ⅓")
+        case .twoLeft: L("Sol ⅔")
+        case .twoRight: L("Sağ ⅔")
+        case .centre: L("Orta")
         }
     }
     private var unit: CGRect {
@@ -114,7 +114,7 @@ final class Snapper: ObservableObject {
 
     /// Starts or stops with the setting and the permission.
     func update() {
-        let want = Settings.shared.windowSnap && Access.trusted()
+        let want = Settings.shared.windowSnap && Access.trusted() && !LaunchGuard.shared.safe
         guard want != active else { return }
         active = want
         if want {
@@ -239,7 +239,7 @@ private struct SnapPalette: View {
         return Set(snap.spots.map(\.0.screen)).subtracting([here]).sorted().compactMap { i in
             let r = snap.spots.filter { $0.0.screen == i }.map(\.1)
             guard NSScreen.screens.indices.contains(i), let a = r.first, let z = r.last else { return nil }
-            return (CGDisplayIsBuiltin(NSScreen.screens[i].deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as? CGDirectDisplayID ?? 0) != 0 ? "Bu Mac" : NSScreen.screens[i].localizedName, a.minX, z.maxX - a.minX, a.maxY)
+            return (CGDisplayIsBuiltin(NSScreen.screens[i].deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as? CGDirectDisplayID ?? 0) != 0 ? L("Bu Mac") : NSScreen.screens[i].localizedName, a.minX, z.maxX - a.minX, a.maxY)
         }
     }
     let origin: CGPoint
@@ -249,13 +249,13 @@ private struct SnapPalette: View {
         ZStack(alignment: .topLeading) {
             NotchShape(top: 10, bottom: 26).fill(.black).padding(.horizontal, 12)
             ForEach(others, id: \.name) { o in
-                Text(o.name).font(.subheadline.weight(.semibold)).foregroundStyle(Theme.secondary).lineLimit(1).frame(width: o.width).offset(x: o.x - origin.x, y: origin.y - o.top - 22)
+                Text(o.name).font(.callout.weight(.semibold)).foregroundStyle(Theme.secondary).lineLimit(1).frame(width: o.width).offset(x: o.x - origin.x, y: origin.y - o.top - 22)
                 Rectangle().fill(.white.opacity(0.2)).frame(width: 1, height: 58).offset(x: o.x - 13 - origin.x, y: origin.y - o.top)
             }
             ForEach(Array(snap.spots.enumerated()), id: \.offset) { _, s in
                 VStack(spacing: 5) {
                     Tile(place: s.0.place, on: snap.target == s.0)
-                    Text(s.0.place.title).font(.subheadline.weight(.medium)).foregroundStyle(snap.target == s.0 ? .white : Theme.secondary)
+                    Text(s.0.place.title).font(.callout.weight(.medium)).foregroundStyle(snap.target == s.0 ? .white : Theme.secondary)
                 }
                 .frame(width: s.1.width).offset(x: s.1.minX - origin.x, y: origin.y - s.1.maxY)
             }
@@ -368,26 +368,26 @@ struct SpacePane: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
-            PaneHeader(title: id == nil ? "Şu Anki Düzeni Kaydet" : "Çalışma Alanını Güncelle", model: model) {
-                Toggle("Açarken diğerlerini gizle", isOn: $hideOthers).toggleStyle(.switch).controlSize(.mini).font(.callout)
-                Button("Kaydet") { save() }.buttonStyle(PillButton(prominent: true)).keyboardShortcut(.defaultAction)
+            PaneHeader(title: id == nil ? L("Şu Anki Düzeni Kaydet") : L("Çalışma Alanını Güncelle"), model: model) {
+                Toggle(L("Açarken diğerlerini gizle"), isOn: $hideOthers).toggleStyle(.switch).controlSize(.mini).font(.callout)
+                Button(L("Kaydet")) { save() }.buttonStyle(PillButton(prominent: true)).keyboardShortcut(.defaultAction)
                     .disabled(model.draftName.trimmingCharacters(in: .whitespaces).isEmpty || (items.allSatisfy { off.contains($0.id) } && pages.isEmpty))
             }
             HStack(spacing: 10) {
-                Field(label: "Ad, örneğin Tasarım", text: $model.draftName).frame(width: 240)
+                Field(label: L("Ad, örneğin Tasarım"), text: $model.draftName).frame(width: 240)
                 if !trusted {
-                    Text("Pencere yerleri için izin gerekiyor.").font(.callout).foregroundStyle(Theme.warn).lineLimit(1)
-                    Button(permission.waiting ? "Bekleniyor" : "İzin Ver") { permission.request(open: true) }.buttonStyle(PillButton())
+                    Text(L("Pencere yerleri için izin gerekiyor.")).font(.callout).foregroundStyle(Theme.warn).lineLimit(1)
+                    Button(permission.waiting ? L("Bekleniyor") : L("İzin Ver")) { permission.request(open: true) }.buttonStyle(PillButton())
                 }
             }
             HStack(alignment: .top, spacing: 10) {
-                column("Uygulamalar") {
+                column(L("Uygulamalar")) {
                     ForEach(items) { a in
-                        Check(on: !off.contains(a.id), title: Dock.fileName(a.path), detail: a.windows.count > 1 ? "\(a.windows.count) pencere" : "", icon: NSWorkspace.shared.icon(forFile: a.path)) { if off.remove(a.id) == nil { off.insert(a.id) } }
+                        Check(on: !off.contains(a.id), title: Dock.fileName(a.path), detail: a.windows.count > 1 ? L("\(a.windows.count) pencere") : "", icon: NSWorkspace.shared.icon(forFile: a.path)) { if off.remove(a.id) == nil { off.insert(a.id) } }
                     }
                 }
-                column("Chrome sekmeleri") {
-                    if tabs.isEmpty { Text("Açık sekme görünmüyor").font(.callout).foregroundStyle(Theme.secondary).padding(8) }
+                column(L("Chrome sekmeleri")) {
+                    if tabs.isEmpty { Text(L("Açık sekme görünmüyor")).font(.callout).foregroundStyle(Theme.secondary).padding(8) }
                     ForEach(tabs) { t in Check(on: pages.contains(t.url), title: t.title.isEmpty ? t.url : t.title, detail: "", icon: nil) { if pages.remove(t.url) == nil { pages.insert(t.url) } } }
                 }
             }
@@ -435,7 +435,7 @@ struct SpacePane: View {
                     if let icon { Image(nsImage: icon).resizable().frame(width: 20, height: 20) }
                     Text(title).font(.callout).lineLimit(1)
                     Spacer(minLength: 0)
-                    Text(detail).font(.subheadline).foregroundStyle(Theme.secondary)
+                    Text(detail).font(.callout).foregroundStyle(Theme.secondary)
                 }
                 .padding(.horizontal, 8).frame(height: 27).background(RoundedRectangle(cornerRadius: 8, style: .continuous).fill(hover ? Theme.card : .clear)).contentShape(Rectangle())
             }

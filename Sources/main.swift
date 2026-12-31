@@ -11,23 +11,33 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         if let i = CommandLine.arguments.firstIndex(of: "--snapshot") { Snapshot.run(to: CommandLine.arguments[i + 1]); return }
         if CommandLine.arguments.contains("--livetest") { LiveTest.run(); return }
         #endif
+        // The check before a release must not depend on earlier starts.
+        let guardian = LaunchGuard.shared, checking = CommandLine.arguments.contains("--acilis")
+        if !checking { guardian.begin(); guardian.watch() }
         Permission.shared.start()
-        Media.shared.start()
+        if !guardian.safe { Media.shared.start() }
         SystemControls.shared.watchPower()
         Clipboard.shared.start()
         Claude.shared.start()
         Notches.shared.start()
         Agenda.shared.refresh() // only reads what is already allowed; the meeting countdown needs it
-        Shots.shared.update()
-        CodeAlerts.shared.update()
-        Snapper.shared.update()
-        Devices.shared.start()
+        if !guardian.safe {
+            Shots.shared.update()
+            CodeAlerts.shared.update()
+            Snapper.shared.update()
+            Devices.shared.start()
+        }
         Updates.shared.start()
-        if CommandLine.arguments.contains("--acilis") { LaunchCheck.run(); return }
+        MenuIcon.shared.update()
+        if checking { LaunchCheck.run(); return }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 3) {
+            CrashReport.shared.look()
+            if guardian.safe { Activities.shared.show(.message(icon: "shield.lefthalf.filled", text: L("Güvenli açılış: bazı özellikler kapalı")), for: 7) }
+        }
         if !Settings.shared.toured {
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) { Notches.shared.openHere() }
         } else if Permission.shared.lost {
-            DispatchQueue.main.asyncAfter(deadline: .now() + 7) { if Permission.shared.lost { Activities.shared.show(.message(icon: "hand.raised.fill", text: "Erişilebilirlik iznini yenile"), for: 6) } }
+            DispatchQueue.main.asyncAfter(deadline: .now() + 7) { if Permission.shared.lost { Activities.shared.show(.message(icon: "hand.raised.fill", text: L("Erişilebilirlik iznini yenile")), for: 6) } }
         }
     }
 
@@ -45,23 +55,23 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         if Notches.shared.current == nil { Notches.shared.openHere() }
     }
 
-    func applicationWillTerminate(_ n: Notification) { Media.shared.stop() }
+    func applicationWillTerminate(_ n: Notification) { LaunchGuard.shared.settled(); Recorder.shared.finishNow(); Media.shared.stop() }
 
     /// Without a menu, ⌘C, ⌘V and ⌘A would not work in text fields.
     private func installEditMenu() {
         let main = NSMenu()
         let appItem = NSMenuItem(), app = NSMenu()
-        app.addItem(withTitle: "Ayarlar…", action: #selector(showSettings), keyEquivalent: ",").target = self
-        app.addItem(withTitle: "Pencereyi Kapat", action: #selector(NSWindow.performClose(_:)), keyEquivalent: "w")
-        app.addItem(withTitle: "Çentuğum'dan Çık", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
+        app.addItem(withTitle: L("Ayarlar…"), action: #selector(showSettings), keyEquivalent: ",").target = self
+        app.addItem(withTitle: L("Pencereyi Kapat"), action: #selector(NSWindow.performClose(_:)), keyEquivalent: "w")
+        app.addItem(withTitle: L("Çentuğum'dan Çık"), action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
         appItem.submenu = app
         main.addItem(appItem)
-        let editItem = NSMenuItem(), edit = NSMenu(title: "Düzen")
-        edit.addItem(withTitle: "Geri Al", action: Selector(("undo:")), keyEquivalent: "z")
-        edit.addItem(withTitle: "Kes", action: #selector(NSText.cut(_:)), keyEquivalent: "x")
-        edit.addItem(withTitle: "Kopyala", action: #selector(NSText.copy(_:)), keyEquivalent: "c")
-        edit.addItem(withTitle: "Yapıştır", action: #selector(NSText.paste(_:)), keyEquivalent: "v")
-        edit.addItem(withTitle: "Tümünü Seç", action: #selector(NSText.selectAll(_:)), keyEquivalent: "a")
+        let editItem = NSMenuItem(), edit = NSMenu(title: L("Düzen"))
+        edit.addItem(withTitle: L("Geri Al"), action: Selector(("undo:")), keyEquivalent: "z")
+        edit.addItem(withTitle: L("Kes"), action: #selector(NSText.cut(_:)), keyEquivalent: "x")
+        edit.addItem(withTitle: L("Kopyala"), action: #selector(NSText.copy(_:)), keyEquivalent: "c")
+        edit.addItem(withTitle: L("Yapıştır"), action: #selector(NSText.paste(_:)), keyEquivalent: "v")
+        edit.addItem(withTitle: L("Tümünü Seç"), action: #selector(NSText.selectAll(_:)), keyEquivalent: "a")
         editItem.submenu = edit
         main.addItem(editItem)
         NSApp.mainMenu = main

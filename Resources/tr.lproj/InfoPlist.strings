@@ -1,0 +1,7 @@
+NSBluetoothAlwaysUsageDescription = "Uyy Çentuğum!, Bluetooth'u açıp kapatabilmek için bu izni ister.";
+NSCalendarsFullAccessUsageDescription = "Uyy Çentuğum!, bugünkü etkinliklerini gösterebilmek için takvimini okur.";
+NSRemindersFullAccessUsageDescription = "Uyy Çentuğum!, notlarını Anımsatıcılar'a ekleyebilmek için bu izni ister.";
+NSDesktopFolderUsageDescription = "Uyy Çentuğum!, yeni ekran görüntülerini Raf'ta gösterebilmek için Masaüstü'nü okur.";
+NSAppleEventsUsageDescription = "Uyy Çentuğum!, açık sekmelerini gösterip istediğine gidebilmek için Chrome'u denetler.";
+NSCameraUsageDescription = "Uyy Çentuğum!, Ayna'yı açtığında kameranı yalnızca sana gösterir. Görüntü kaydedilmez.";
+NSDownloadsFolderUsageDescription = "Son indirdiğin dosyaları Raf'ta göstermek için.";

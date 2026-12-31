@@ -93,6 +93,20 @@ enum Snapshot {
         func pane(_ k: AddKind?) { DockStrip.sample = (nil, k); NotificationCenter.default.post(name: .init("sample"), object: nil) }
         let w = NotchWindow(screen: screens.first { $0.safeAreaInsets.top > 0 } ?? screens[0])
         w.model.open = true
+        if new {
+            shots.append(("t1-limit-known", { pane(nil); s.toured = true; Permission.shared.sample(granted: true); Updates.shared.sample(.idle); full(); s.lastTab = .claude; Claude.shared.appeared(); DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) { s.lastTab = .controls } }))
+            shots.append(("t2-batteries", { SystemControls.shared.battery = (64, false); Batteries.shared.sample([.init(name: "MX Master 3S", icon: "computermouse.fill", level: 84), .init(name: "Magic Keyboard", icon: "keyboard.fill", level: 18), .init(name: "Kemençeci AirPods Pro", icon: "airpodspro", level: 55)]) }))
+            shots.append(("t3-claude-ideas", { Claude.shared.sample(.ready, limits, []); Claude.shared.forgetAsked(); s.lastTab = .claude }))
+            shots.append(("t4-claude-asked", { Claude.shared.remember("Swift'te actor ile class farkı ne?"); Claude.shared.remember("Şu e-postaya kısa ve kibar bir yanıt yaz:\n\nMerhaba") }))
+            shots.append(("t5-timer", { Agenda.shared.sample(.granted, events); s.lastTab = .today }))
+            shots.append(("t6-timer-running", { Countdown.shared.start(1500) }))
+            shots.append(("t7-numbers", { Countdown.shared.cancel(); UserDefaults.standard.set(false, forKey: "clipShowsSnippets"); full(); w.model.keyboard = true; s.lastTab = .clipboard }))
+            shots.append(("t8-mirror", { w.model.keyboard = false; Mirror.shared.sample(.none); pane(.mirror) }))
+            shots.append(("t9-drop", { pane(nil); s.lastTab = .shelf; DragFiles.current = { [URL(fileURLWithPath: "/etc/hosts")] }; w.model.receiving = true }))
+            shots.append(("ta-safe", { w.model.receiving = false; DragFiles.current = { [] }; LaunchGuard.shared.sample(true); s.lastTab = .today }))
+            shots.append(("tb-crash", { LaunchGuard.shared.sample(false); CrashReport.shared.sample(URL(fileURLWithPath: "/etc/hosts")) }))
+            shots.append(("tc-shelf-first", { CrashReport.shared.sample(nil); Shelf.shared.clear(); s.lastTab = .shelf; DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) { Shelf.shared.add([URL(fileURLWithPath: "/etc/hosts"), URL(fileURLWithPath: "/etc/paths")]) } }))
+        }
         func step(_ i: Int) {
             guard i < shots.count else { if new { small() } else { settings(0) }; return }
             shots[i].1()
@@ -150,6 +164,7 @@ enum Snapshot {
         func small() {
             w.model.open = false; Activities.shared.clear(); full()
             let soon = Agenda.Item(id: "9", title: "Tasarım gözden geçirme", start: .now + 272, end: .now + 2072, allDay: false, color: .blue, join: URL(string: "https://meet.google.com/a"))
+            let rel = Updates.Release(version: "2.8", notes: "", dmg: Updates.page, sha256: "", size: 1)
             let main: () -> NSView = { w.panel.contentView! }
             let list: [(String, () -> Void, () -> NSView)] = [
                 ("p1-peek-song", { w.model.peek = true }, main), ("p2-peek-meeting", { Meetings.shared.sample(.soon(soon, started: false)) }, main), ("p3-peek-call", { Meetings.shared.sample(.call(soon)) }, main),
@@ -158,6 +173,8 @@ enum Snapshot {
                 ("p8-closed-shot", { Activities.shared.show(.shot(art), for: 9) }, main), ("p9-closed-claude", { Activities.shared.show(.message(icon: "hand.raised.fill", text: "Ödeme akışı hata düzeltmesi onay bekliyor"), for: 9) }, main),
                 ("p8b-closed-display", { Activities.shared.clear(); Activities.shared.show(.device(.init(icon: "display", name: "VG2448", on: true)), for: 1) }, main), ("p8c-closed-mouse-off", { Activities.shared.clear(); Activities.shared.show(.device(.init(icon: "computermouse.fill", name: "MX Master 3S", on: false)), for: 9) }, main),
                 ("p8d-closed-headphones", { Activities.shared.clear(); Activities.shared.show(.device(.init(icon: "airpodspro", name: "Kemençeci AirPods Pro", on: true, battery: 84)), for: 9) }, main), ("p8e-closed-limit", { Activities.shared.clear(); Activities.shared.show(.message(icon: Brand.claude.rawValue, text: "5 saatlik oturum %82 doldu"), for: 9) }, main),
+                ("u1-update", { Activities.shared.clear(); Updates.shared.sample(.available(rel)); UpdateAsk.shared.sample(rel); w.model.peek = true }, main), ("u2-update-loading", { Updates.shared.sample(.downloading(rel, 0.42)) }, main),
+                ("u3-recording-card", { UpdateAsk.shared.sample(nil); Updates.shared.sample(.idle); Recorder.shared.sample(.now - 83) }, main), ("u4-recording-closed", { w.model.peek = false }, main), ("u5-after", { Recorder.shared.sample(nil) }, main),
                 // The way out, a frame at a time.
                 ("s0-close", { Activities.shared.clear(); Meetings.shared.sample(nil); w.model.open = true }, main), ("s1-close", { w.model.open = false; frames(w) }, main),
                 ("q1-chrome", { w.model.open = true; Activities.shared.clear(); ChromeTabsList.sample(w.model) }, { Flyout.shared.view ?? main() }),

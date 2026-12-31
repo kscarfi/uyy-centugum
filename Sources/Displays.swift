@@ -70,7 +70,7 @@ final class Displays: ObservableObject {
 
     /// Looks at every display. Called when the controls come on screen.
     func scan() {
-        let screens = NSScreen.screens.compactMap { s in (s.deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as? CGDirectDisplayID).map { ($0, CGDisplayIsBuiltin($0) != 0 ? "Bu Mac" : s.localizedName) } }
+        let screens = NSScreen.screens.compactMap { s in (s.deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as? CGDirectDisplayID).map { ($0, CGDisplayIsBuiltin($0) != 0 ? L("Bu Mac") : s.localizedName) } }
         let old = Dictionary(uniqueKeysWithValues: items.map { ($0.id, $0) })
         items = screens.map { id, name in
             if let v = native(id) { return Item(id: id, name: name, way: .native, value: v) }

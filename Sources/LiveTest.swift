@@ -141,6 +141,36 @@ enum LiveTest {
         go(away); await wait(0.2); w.open(); w.model.adding = .search; Search.shared.query = ""; p = CGPoint(x: f.midX, y: f.maxY - 200); await wait(0.3); p = away; await until(3) { !w.model.open && w.model.adding == nil }; check("search: an empty one does not hold the panel (\(w.model.open), \(w.model.adding == nil))", !w.model.open && w.model.adding == nil)
         S.lastTab = .clipboard; go(edge); await wait(0.3); p = CGPoint(x: f.midX, y: f.maxY - 200); await wait(0.6)
         _ = press(0, "a"); _ = press(11, "b"); await wait(0.5); check("typing: in Pano it filters the clipboard (\(Clipboard.shared.query))", Clipboard.shared.query == "ab" && w.model.adding == nil); Clipboard.shared.query = ""; w.close(); go(away)
+        // Numbers paste, letters still search
+        let nb = Clipboard.shared, before = nb.items
+        nb.sample([Clip(kind: .text, text: "birinci", hash: "l1"), Clip(kind: .text, text: "ikinci", hash: "l2")], images: [:])
+        p = CGPoint(x: f.midX, y: f.midY); UserDefaults.standard.set(false, forKey: "clipShowsSnippets")
+        let board = NSPasteboard.general, held = SelectedText.snapshot(board)
+        Notches.shared.toggle(.clipboard); await wait(0.6)
+        check("numbers: 2 takes the second card", press(19, "2") && board.string(forType: .string) == "ikinci" && Notches.shared.current == nil)
+        SelectedText.restore(board, held); nb.ignoreCurrent()
+        S.lastTab = .clipboard; go(edge); await wait(0.3); check("numbers: not when opened with the pointer", w.model.open && !w.model.numbered(S)); w.close(); go(away)
+        nb.sample(before, images: [:])
+        // The question about an update
+        let rel = Updates.Release(version: "99.1", notes: "", dmg: Updates.page, sha256: "", size: 1)
+        ["askVersion", "askTimes", "askDate", "skipVersion"].forEach { UserDefaults.standard.removeObject(forKey: $0) }
+        Updates.shared.sample(.available(rel)); p = away
+        check("ask: comes by itself, without the keyboard", UpdateAsk.shared.offer(rel) && w.model.peek && !w.panel.isKeyWindow && !w.panel.ignoresMouseEvents)
+        w.clickedOutside(away); await wait(0.6); check("ask: working elsewhere does not close it", w.model.peek)
+        w.close(); await wait(0.6); check("ask: goes when answered, and does not come back the same day", !w.model.peek && UpdateAsk.shared.shown == nil && UpdateAsk.shared.offer(rel) && !w.model.peek)
+        Updates.shared.sample(.idle); ["askVersion", "askTimes", "askDate"].forEach { UserDefaults.standard.removeObject(forKey: $0) }
+        // Recording
+        if CGPreflightScreenCaptureAccess() {
+            let films = FileManager.default.temporaryDirectory.appendingPathComponent("centik-film-\(UUID())"), r = Recorder.shared
+            try? FileManager.default.createDirectory(at: films, withIntermediateDirectories: true); Recorder.folder = films
+            r.start(display: w.displayID); check("recording: starts", r.on); await wait(3); r.stop(); await until(8) { !r.on }
+            let film = (try? FileManager.default.contentsOfDirectory(at: films, includingPropertiesForKeys: [.fileSizeKey]))?.first
+            check("recording: stops and leaves a film (\(film?.lastPathComponent ?? "-"))", !r.on && ((try? film?.resourceValues(forKeys: [.fileSizeKey]).fileSize) ?? 0) > 1000)
+            film.map(Shelf.shared.remove); Activities.shared.clear()
+        } else { log += "skip recording: no permission\n" }
+        // Three places for a dragged file
+        DragFiles.current = { [URL(fileURLWithPath: "/etc/hosts")] }; w.model.receiving = true; p = CGPoint(x: f.midX, y: f.maxY - 60); w.open(); await wait(1.2)
+        check("drop: the three places go once the file is let go (open \(w.model.open), receiving \(w.model.receiving))", w.model.open && !w.model.receiving); w.close(); p = away; DragFiles.current = { [] }
         // Shortcut screens
         p = CGPoint(x: f.midX, y: f.midY)
         Notches.shared.present(.note); await wait(0.5); check("note: opens ready to write", Notches.shared.current?.model.adding == .note && Notches.shared.current?.panel.firstResponder is NSText)
@@ -196,7 +226,10 @@ enum LiveTest {
         let im = NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: 60, pixelsHigh: 40, bitsPerSample: 8, samplesPerPixel: 4, hasAlpha: true, isPlanar: false, colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0)!.representation(using: .png, properties: [:])!
         try? im.write(to: shot); let yes = try! PropertyListSerialization.data(fromPropertyList: true, format: .binary, options: 0); _ = yes.withUnsafeBytes { setxattr(shot.path, "com.apple.metadata:kMDItemIsScreenCapture", $0.baseAddress, yes.count, 0, 0) }
         for _ in 0..<24 where !Shelf.shared.files.contains(shot) { await wait(0.5) }
-        check("shots: a new screenshot reaches the shelf", Shelf.shared.files.contains(shot)); try? FileManager.default.removeItem(at: shot); Shelf.shared.prune(); check("shots: the shelf is as before", Shelf.shared.files == files)
+        // Whether macOS itself has found it tells a slow Spotlight from a fault of ours.
+        let md = Process(), said = Pipe(); md.executableURL = URL(fileURLWithPath: "/usr/bin/mdfind"); md.arguments = ["kMDItemIsScreenCapture == 1"]; md.standardOutput = said; md.standardError = FileHandle.nullDevice
+        try? md.run(); let known = String(decoding: said.fileHandleForReading.readDataToEndOfFile(), as: UTF8.self).contains(shot.lastPathComponent)
+        check("shots: a new screenshot reaches the shelf (Spotlight has it: \(known))", Shelf.shared.files.contains(shot)); try? FileManager.default.removeItem(at: shot); Shelf.shared.prune(); check("shots: the shelf is as before", Shelf.shared.files == files)
         (S.pins, S.snippets, S.notes, S.lastTab, S.hoverDelay, S.haptics) = saved
     }
 

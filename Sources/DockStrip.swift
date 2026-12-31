@@ -2,7 +2,7 @@ import SwiftUI
 import UniformTypeIdentifiers
 
 /// Screens that take the place of the tabs for a while.
-enum AddKind: Hashable { case tabs, whatsapp, rename(String), search, note, snippet(UUID?), space(String?), selection, strip(UUID?) }
+enum AddKind: Hashable { case tabs, whatsapp, rename(String), search, note, snippet(UUID?), space(String?), selection, strip(UUID?), mirror }
 
 struct PinIcon: View {
     let pin: Pin
@@ -157,7 +157,7 @@ struct DockStrip: View {
                         .background(Capsule().fill(Color(white: 0.22))).overlay(Capsule().strokeBorder(.white.opacity(0.12))).fixedSize()
                         .position(x: g.size.width / 2, y: baseline - barHeight - 8).transition(.pop).allowsHitTesting(false).zIndex(9)
                 } else if shown.isEmpty, gap == nil {
-                    Text("Uygulama, sekme ya da sohbet ekle").font(.callout).foregroundStyle(Theme.secondary).fixedSize()
+                    Text(L("Uygulama, sekme ya da sohbet ekle")).font(.callout).foregroundStyle(Theme.secondary).fixedSize()
                         .position(x: g.size.width / 2, y: baseline - barHeight - 8)
                 }
             }
@@ -199,7 +199,7 @@ struct DockStrip: View {
                 Button { settings.show(s.id) } label: {
                     Circle().fill(.white.opacity(s.id == settings.stripID ? 0.9 : 0.3)).frame(width: 6, height: 6).frame(width: 15, height: 14).contentShape(Rectangle())
                 }
-                .buttonStyle(.plain).help(s.name).accessibilityLabel("\(s.name) şeridi").accessibilityAddTraits(s.id == settings.stripID ? .isSelected : [])
+                .buttonStyle(.plain).help(s.name).accessibilityLabel(L("\(s.name) şeridi")).accessibilityAddTraits(s.id == settings.stripID ? .isSelected : [])
             }
         }
         .fixedSize()
@@ -213,13 +213,13 @@ struct DockStrip: View {
         }
         .buttonStyle(.press)
         .modifier(Bounce(on: dock.bouncing == p.id && !reduceMotion))
-        .overlay(alignment: .top) { if named { NameBubble(text: dock.missing(p) ? "\(p.name) bulunamadı" : p.name) } }
+        .overlay(alignment: .top) { if named { NameBubble(text: dock.missing(p) ? L("\(p.name) bulunamadı") : p.name) } }
         .opacity(lifted == p.id ? 0 : 1)
         .accessibilityLabel(p.name)
-        .accessibilityValue(running ? "çalışıyor" : "")
-        .accessibilityAction(named: "Sola taşı") { settings.move(p, by: -1) }
-        .accessibilityAction(named: "Sağa taşı") { settings.move(p, by: 1) }
-        .accessibilityAction(named: "Kaldır") { settings.remove(p) }
+        .accessibilityValue(running ? L("çalışıyor") : "")
+        .accessibilityAction(named: L("Sola taşı")) { settings.move(p, by: -1) }
+        .accessibilityAction(named: L("Sağa taşı")) { settings.move(p, by: 1) }
+        .accessibilityAction(named: L("Kaldır")) { settings.remove(p) }
         .simultaneousGesture(lift(p, layout: layout, height: height))
         .contextMenu { menu(p) }
     }
@@ -242,20 +242,20 @@ struct DockStrip: View {
     }
 
     @ViewBuilder private func menu(_ p: Pin) -> some View {
-        Button("Aç") { activate(p) }
+        Button(L("Aç")) { activate(p) }
         if p.kind == .app {
-            Button("Başka Uygulamayla Değiştir…") { settings.replace(p) }
-            Button("Finder'da Göster") { NSWorkspace.shared.activateFileViewerSelecting([URL(fileURLWithPath: p.target)]) }
+            Button(L("Başka Uygulamayla Değiştir…")) { settings.replace(p) }
+            Button(L("Finder'da Göster")) { NSWorkspace.shared.activateFileViewerSelecting([URL(fileURLWithPath: p.target)]) }
         }
-        if p.kind == .tab { Button("Adresi Kopyala") { NSPasteboard.general.clearContents(); NSPasteboard.general.setString(p.target, forType: .string) } }
-        if p.kind == .space { Button("Şu Anki Düzenle Güncelle…") { model.adding = .space(p.target) } }
-        Button("Yeniden Adlandır…") { model.adding = .rename(p.id) }
-        if settings.strips.count > 1 { Menu("Şuraya Taşı") { ForEach(settings.strips.filter { $0.id != settings.stripID }) { s in Button(s.name) { settings.move(p, toStrip: s.id) } } } }
+        if p.kind == .tab { Button(L("Adresi Kopyala")) { NSPasteboard.general.clearContents(); NSPasteboard.general.setString(p.target, forType: .string) } }
+        if p.kind == .space { Button(L("Şu Anki Düzenle Güncelle…")) { model.adding = .space(p.target) } }
+        Button(L("Yeniden Adlandır…")) { model.adding = .rename(p.id) }
+        if settings.strips.count > 1 { Menu(L("Şuraya Taşı")) { ForEach(settings.strips.filter { $0.id != settings.stripID }) { s in Button(s.name) { settings.move(p, toStrip: s.id) } } } }
         Divider()
-        Button("Sola Taşı") { settings.move(p, by: -1) }.disabled(settings.pins.first?.id == p.id)
-        Button("Sağa Taşı") { settings.move(p, by: 1) }.disabled(settings.pins.last?.id == p.id)
+        Button(L("Sola Taşı")) { settings.move(p, by: -1) }.disabled(settings.pins.first?.id == p.id)
+        Button(L("Sağa Taşı")) { settings.move(p, by: 1) }.disabled(settings.pins.last?.id == p.id)
         Divider()
-        Button("Şeritten Kaldır") { settings.remove(p) }
+        Button(L("Şeritten Kaldır")) { settings.remove(p) }
     }
 
     private func activate(_ p: Pin) {
@@ -268,24 +268,24 @@ struct DockStrip: View {
 
     private var addButton: some View {
         Menu {
-            Button { Notches.shared.pickApps(multiple: true) { settings.addApps($0) } } label: { Label("Uygulama…", systemImage: "app") }
-            Button { model.adding = .tabs } label: { Label("Açık Chrome Sekmesi…", systemImage: "macwindow") }.disabled(Chrome.url == nil)
-            Button { model.adding = .whatsapp } label: { Label { Text("WhatsApp Sohbeti…") } icon: { Image(nsImage: Brand.whatsapp.menuImage) } }
-            Button { model.adding = .space(nil) } label: { Label("Çalışma Alanı…", systemImage: "rectangle.3.group") }
+            Button { Notches.shared.pickApps(multiple: true) { settings.addApps($0) } } label: { Label(L("Uygulama…"), systemImage: "app") }
+            Button { model.adding = .tabs } label: { Label(L("Açık Chrome Sekmesi…"), systemImage: "macwindow") }.disabled(Chrome.url == nil)
+            Button { model.adding = .whatsapp } label: { Label { Text(L("WhatsApp Sohbeti…")) } icon: { Image(nsImage: Brand.whatsapp.menuImage) } }
+            Button { model.adding = .space(nil) } label: { Label(L("Çalışma Alanı…"), systemImage: "rectangle.3.group") }
             Divider()
             if settings.strips.count > 1 {
-                Picker("Şerit", selection: Binding(get: { settings.stripID }, set: { settings.show($0) })) { ForEach(settings.strips) { Text($0.name).tag($0.id) } }.pickerStyle(.inline)
+                Picker(L("Şerit"), selection: Binding(get: { settings.stripID }, set: { settings.show($0) })) { ForEach(settings.strips) { Text($0.name).tag($0.id) } }.pickerStyle(.inline)
             }
-            Button { model.adding = .strip(nil) } label: { Label("Yeni Şerit…", systemImage: "square.stack") }
+            Button { model.adding = .strip(nil) } label: { Label(L("Yeni Şerit…"), systemImage: "square.stack") }
             if settings.strips.count > 1 {
-                Button("Bu Şeridi Yeniden Adlandır…") { model.adding = .strip(settings.stripID) }
-                Button("Bu Şeridi Sil") { settings.removeStrip(settings.stripID) }
+                Button(L("Bu Şeridi Yeniden Adlandır…")) { model.adding = .strip(settings.stripID) }
+                Button(L("Bu Şeridi Sil")) { settings.removeStrip(settings.stripID) }
             }
         } label: {
             Image(systemName: "plus").font(.system(size: 15, weight: .medium))
         }
         .menuStyle(.borderlessButton).menuIndicator(.hidden).fixedSize().frame(width: 40, height: 40).contentShape(Rectangle())
-        .help("Şeride ekle").accessibilityLabel("Şeride ekle")
+        .help(L("Şeride ekle")).accessibilityLabel(L("Şeride ekle"))
     }
 }
 
@@ -366,10 +366,10 @@ struct AddPane: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             HStack(spacing: 8) {
-                IconButton(icon: "chevron.left", label: "Geri", action: done)
+                IconButton(icon: "chevron.left", label: L("Geri"), action: done)
                 Text(title).font(.headline)
                 Spacer()
-                if kind == .tabs, tabs != nil { Field(label: "Sekmelerde ara", text: $model.draftQuery, icon: "magnifyingglass").frame(width: 220) }
+                if kind == .tabs, tabs != nil { Field(label: L("Sekmelerde ara"), text: $model.draftQuery, icon: "magnifyingglass").frame(width: 220) }
             }
             switch kind {
             case .tabs: chooser
@@ -388,22 +388,22 @@ struct AddPane: View {
 
     private var title: String {
         switch kind {
-        case .tabs: "Chrome Sekmesi Sabitle"
-        case .whatsapp: "WhatsApp Sohbeti Sabitle"
-        case .rename: "Yeniden Adlandır"
-        case .strip(let id): id == nil ? "Yeni Şerit" : "Şeridi Yeniden Adlandır"
+        case .tabs: L("Chrome Sekmesi Sabitle")
+        case .whatsapp: L("WhatsApp Sohbeti Sabitle")
+        case .rename: L("Yeniden Adlandır")
+        case .strip(let id): id == nil ? L("Yeni Şerit") : L("Şeridi Yeniden Adlandır")
         default: ""
         }
     }
 
     private func rename(_ save: @escaping () -> Void) -> some View {
         VStack(alignment: .leading, spacing: 10) {
-            Labeled("Ad") { Field(label: kind == .strip(nil) ? "İş, Kişisel, Okul" : "Ad", text: $model.draftName) }.frame(width: 320)
-            if case .strip = kind { Text("Şeridin üstünde iki parmakla yana kaydırınca ya da alttaki noktalara tıklayınca şeritler arasında geçersin.").font(.callout).foregroundStyle(Theme.secondary) }
+            Labeled(L("Ad")) { Field(label: kind == .strip(nil) ? L("İş, Kişisel, Okul") : L("Ad"), text: $model.draftName) }.frame(width: 320)
+            if case .strip = kind { Text(L("Şeridin üstünde iki parmakla yana kaydırınca ya da alttaki noktalara tıklayınca şeritler arasında geçersin.")).font(.callout).foregroundStyle(Theme.secondary) }
             Spacer(minLength: 0)
             HStack {
                 Spacer()
-                Button("Kaydet") { save(); done() }.buttonStyle(PillButton(prominent: true)).disabled(name.trimmingCharacters(in: .whitespaces).isEmpty).keyboardShortcut(.defaultAction)
+                Button(L("Kaydet")) { save(); done() }.buttonStyle(PillButton(prominent: true)).disabled(name.trimmingCharacters(in: .whitespaces).isEmpty).keyboardShortcut(.defaultAction)
             }
         }
     }
@@ -423,13 +423,13 @@ struct AddPane: View {
     @ViewBuilder private var chooser: some View {
         if let failure {
             switch failure {
-            case .notRunning: Empty(icon: "macwindow", title: "Chrome açık değil", detail: "Sabitlemek istediğin sekmeyi açıp tekrar dene.") { Button("Tekrar Dene") { load() }.buttonStyle(PillButton()) }
-            case .denied: Empty(icon: "hand.raised", title: "Chrome izni gerekiyor", detail: "Sekmeleri görebilmek için Otomasyon'da Google Chrome'u aç.") { Button("Ayarları Aç") { Chrome.openPermission(); model.dismiss() }.buttonStyle(PillButton(prominent: true)) }
-            case .other: Empty(icon: "exclamationmark.triangle", title: "Sekmeler okunamadı", detail: "Chrome yanıt vermedi.") { Button("Tekrar Dene") { load() }.buttonStyle(PillButton()) }
+            case .notRunning: Empty(icon: "macwindow", title: L("Chrome açık değil"), detail: L("Sabitlemek istediğin sekmeyi açıp tekrar dene.")) { Button(L("Tekrar Dene")) { load() }.buttonStyle(PillButton()) }
+            case .denied: Empty(icon: "hand.raised", title: L("Chrome izni gerekiyor"), detail: L("Sekmeleri görebilmek için Otomasyon'da Google Chrome'u aç.")) { Button(L("Ayarları Aç")) { Chrome.openPermission(); model.dismiss() }.buttonStyle(PillButton(prominent: true)) }
+            case .other: Empty(icon: "exclamationmark.triangle", title: L("Sekmeler okunamadı"), detail: L("Chrome yanıt vermedi.")) { Button(L("Tekrar Dene")) { load() }.buttonStyle(PillButton()) }
             }
         } else if let tabs {
             let hits = query.isEmpty ? tabs : tabs.filter { $0.title.localizedStandardContains(query) || $0.url.localizedStandardContains(query) }
-            if hits.isEmpty { Empty(icon: "macwindow", title: "Sekme bulunamadı", detail: query.isEmpty ? "Chrome'da açık bir web sayfası yok." : "“\(query)” ile eşleşen açık sekme yok.") }
+            if hits.isEmpty { Empty(icon: "macwindow", title: L("Sekme bulunamadı"), detail: query.isEmpty ? L("Chrome'da açık bir web sayfası yok.") : L("“\(query)” ile eşleşen açık sekme yok.")) }
             else {
                 ScrollView {
                     LazyVStack(spacing: 2) {
@@ -452,22 +452,22 @@ struct AddPane: View {
         let pin = Pin.whatsapp(name: name, phone: phone, viaApp: viaApp && Self.appInstalled)
         return VStack(alignment: .leading, spacing: 10) {
             HStack(spacing: 10) {
-                Labeled("Ad") { Field(label: "Ayşe", text: $model.draftName) }
-                Labeled("Telefon") { Field(label: "0532 000 00 00", text: $model.draftPhone) }
+                Labeled(L("Ad")) { Field(label: L("Ayşe"), text: $model.draftName) }
+                Labeled(L("Telefon")) { Field(label: L("0532 000 00 00"), text: $model.draftPhone) }
             }
             if Self.appInstalled {
                 HStack(spacing: 8) {
-                    Text("Şurada aç").font(.callout.weight(.medium)).foregroundStyle(Theme.secondary)
-                    Choice(options: [("WhatsApp Web", false), ("WhatsApp uygulaması", true)], value: $viaApp)
+                    Text(L("Şurada aç")).font(.callout.weight(.medium)).foregroundStyle(Theme.secondary)
+                    Choice(options: [("WhatsApp Web", false), (L("WhatsApp uygulaması"), true)], value: $viaApp)
                 }
             }
-            Text(!phone.isEmpty && pin == nil ? "Numara eksik görünüyor. Yurt dışı numaralarını + ile yaz."
-                 : "Kişilerle olan sohbetler sabitlenebilir. Grupların numarası olmadığı için WhatsApp buna izin vermiyor.")
+            Text(!phone.isEmpty && pin == nil ? L("Numara eksik görünüyor. Yurt dışı numaralarını + ile yaz.")
+                 : L("Kişilerle olan sohbetler sabitlenebilir. Grupların numarası olmadığı için WhatsApp buna izin vermiyor."))
                 .font(.callout).foregroundStyle(!phone.isEmpty && pin == nil ? Theme.warn : Theme.secondary)
             Spacer(minLength: 0)
             HStack {
                 Spacer()
-                Button("Sabitle") { if let pin { settings.add([pin]); done() } }.buttonStyle(PillButton(prominent: true)).disabled(pin == nil).keyboardShortcut(.defaultAction)
+                Button(L("Sabitle")) { if let pin { settings.add([pin]); done() } }.buttonStyle(PillButton(prominent: true)).disabled(pin == nil).keyboardShortcut(.defaultAction)
             }
         }
     }
@@ -494,7 +494,7 @@ struct AddPane: View {
                 .font(.body).padding(.horizontal, 8).frame(height: 32)
                 .background(RoundedRectangle(cornerRadius: 9, style: .continuous).fill(hover ? Theme.card : .clear)).contentShape(Rectangle())
             }
-            .buttonStyle(.plain).disabled(added).onHover { hover = $0 }.accessibilityLabel("\(pin.name) sekmesini sabitle")
+            .buttonStyle(.plain).disabled(added).onHover { hover = $0 }.accessibilityLabel(L("\(pin.name) sekmesini sabitle"))
         }
     }
 }

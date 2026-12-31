@@ -7,10 +7,10 @@
 <key>CFBundleExecutable</key><string>Centik</string>
 <key>CFBundleIconFile</key><string>AppIcon</string>
 <key>CFBundlePackageType</key><string>APPL</string>
-<key>CFBundleShortVersionString</key><string>2.6</string>
-<key>CFBundleVersion</key><string>9</string>
-<key>CFBundleDevelopmentRegion</key><string>tr</string>
-<key>CFBundleLocalizations</key><array><string>tr</string></array>
+<key>CFBundleShortVersionString</key><string>2.7</string>
+<key>CFBundleVersion</key><string>10</string>
+<key>CFBundleDevelopmentRegion</key><string>en</string>
+<key>CFBundleLocalizations</key><array><string>tr</string><string>en</string></array>
 <key>LSMinimumSystemVersion</key><string>14.0</string>
 <key>LSUIElement</key><true/>
 <key>NSHighResolutionCapable</key><true/>
@@ -19,6 +19,7 @@
 <key>NSRemindersFullAccessUsageDescription</key><string>Uyy Çentuğum!, notlarını Anımsatıcılar'a ekleyebilmek için bu izni ister.</string>
 <key>NSDesktopFolderUsageDescription</key><string>Uyy Çentuğum!, yeni ekran görüntülerini Raf'ta gösterebilmek için Masaüstü'nü okur.</string>
 <key>NSAppleEventsUsageDescription</key><string>Uyy Çentuğum!, açık sekmelerini gösterip istediğine gidebilmek için Chrome'u denetler.</string>
+<key>NSCameraUsageDescription</key><string>Uyy Çentuğum!, Ayna'yı açtığında kameranı yalnızca sana gösterir. Görüntü kaydedilmez.</string>
 <key>CFBundleURLTypes</key><array><dict><key>CFBundleURLName</key><string>Uyy Çentuğum!</string><key>CFBundleURLSchemes</key><array><string>centik</string></array></dict></array>
   <key>NSDownloadsFolderUsageDescription</key><string>Son indirdiğin dosyaları Raf'ta göstermek için.</string>
 </dict></plist>

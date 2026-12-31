@@ -7,11 +7,11 @@ enum Tab: String, CaseIterable, Codable, Identifiable {
     var id: String { rawValue }
     var title: String {
         switch self {
-        case .today: "Bugün"
-        case .shelf: "Raf"
-        case .media: "Müzik"
-        case .clipboard: "Pano"
-        case .controls: "Kontroller"
+        case .today: L("Bugün")
+        case .shelf: L("Raf")
+        case .media: L("Müzik")
+        case .clipboard: L("Pano")
+        case .controls: L("Kontroller")
         case .claude: "Claude"
         }
     }
@@ -98,6 +98,7 @@ final class Settings: ObservableObject {
     @Published var diskNews: Bool { didSet { d.set(diskNews, forKey: "diskNews") } }
     @Published var netNews: Bool { didSet { d.set(netNews, forKey: "netNews") } }
     @Published var limitAlerts: Bool { didSet { d.set(limitAlerts, forKey: "limitAlerts") } }
+    @Published var menuIcon: Bool { didSet { d.set(menuIcon, forKey: "menuIcon"); MenuIcon.shared.update() } }
     @Published var autoUpdate: Bool { didSet { d.set(autoUpdate, forKey: "autoUpdate") } }
     @Published var habits: Habits { didSet { save(habits, "habits") } }
     @Published var snippets: [Snippet] { didSet { save(snippets, "snippets") } }
@@ -117,7 +118,7 @@ final class Settings: ObservableObject {
         if all.isEmpty { // before 2.3 there was one strip
             let old = d.data(forKey: "pins").flatMap { try? JSONDecoder().decode([Pin].self, from: $0) }
                 ?? (d.stringArray(forKey: "apps") ?? Settings.defaultApps()).map(Pin.app)
-            all = [Strip(name: "Genel", pins: old)]
+            all = [Strip(name: L("Genel"), pins: old)]
         }
         strips = all
         let shown = d.string(forKey: "strip").flatMap(UUID.init(uuidString:))
@@ -141,6 +142,7 @@ final class Settings: ObservableObject {
         netNews = d.bool(forKey: "netNews")
         limitAlerts = d.bool(forKey: "limitAlerts")
         autoUpdate = d.bool(forKey: "autoUpdate")
+        menuIcon = d.bool(forKey: "menuIcon")
         habits = d.data(forKey: "habits").flatMap { try? JSONDecoder().decode(Habits.self, from: $0) } ?? Habits()
         hoverTabs = d.bool(forKey: "hoverTabs")
         previews = d.bool(forKey: "previews")
@@ -186,7 +188,7 @@ final class Settings: ObservableObject {
         guard let i = pins.firstIndex(where: { $0.id == p.id }) else { return }
         pins.remove(at: i)
         let from = stripID
-        UndoOffer.shared.offer("\(p.name) kaldırıldı") { [weak self] in self?.show(from); self?.add([p], at: i) }
+        UndoOffer.shared.offer(L("\(p.name) kaldırıldı")) { [weak self] in self?.show(from); self?.add([p], at: i) }
     }
     func rename(_ id: String, to name: String) {
         let t = name.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -235,7 +237,7 @@ final class Settings: ObservableObject {
         let s = strips[i]
         if id == stripID { show(strips[i == 0 ? 1 : i - 1].id) }
         strips.remove(at: i)
-        UndoOffer.shared.offer("\(s.name) şeridi silindi") { [weak self] in
+        UndoOffer.shared.offer(L("\(s.name) şeridi silindi")) { [weak self] in
             guard let self else { return }
             self.strips.insert(s, at: min(i, self.strips.count)); self.show(s.id)
         }
@@ -247,7 +249,7 @@ final class Settings: ObservableObject {
         Haptic.tap()
     }
     static func stripName(_ s: String, among taken: [String]) -> String {
-        let t = String(s.trimmingCharacters(in: .whitespacesAndNewlines).prefix(24)), base = t.isEmpty ? "Yeni Şerit" : t
+        let t = String(s.trimmingCharacters(in: .whitespacesAndNewlines).prefix(24)), base = t.isEmpty ? L("Yeni Şerit") : t
         var n = 2, out = base
         while taken.contains(out) { out = "\(base) \(n)"; n += 1 }
         return out
@@ -260,17 +262,17 @@ final class Settings: ObservableObject {
     /// Returns a message for the user when it could not be changed.
     func setLaunchAtLogin(_ on: Bool) -> String? {
         if on && !Bundle.main.bundlePath.hasPrefix("/Applications/") && !Bundle.main.bundlePath.hasPrefix(NSHomeDirectory() + "/Applications/") {
-            return "Önce Çentuğum'u Uygulamalar klasörüne taşı, sonra oradan açıp tekrar dene."
+            return L("Önce Çentuğum'u Uygulamalar klasörüne taşı, sonra oradan açıp tekrar dene.")
         }
         do {
             if on { try SMAppService.mainApp.register() } else { try SMAppService.mainApp.unregister() }
         } catch {
-            return "macOS izin vermedi: \(error.localizedDescription)"
+            return L("macOS izin vermedi: \(error.localizedDescription)")
         }
         objectWillChange.send()
         if on && SMAppService.mainApp.status == .requiresApproval {
             SMAppService.openSystemSettingsLoginItems()
-            return "Açılan Sistem Ayarları sayfasında Uyy Çentuğum! seçeneğini etkinleştir."
+            return L("Açılan Sistem Ayarları sayfasında Uyy Çentuğum! seçeneğini etkinleştir.")
         }
         return nil
     }

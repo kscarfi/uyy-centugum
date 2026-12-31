@@ -1,0 +1,7 @@
+NSBluetoothAlwaysUsageDescription = "Uyy Çentuğum! needs this to turn Bluetooth on and off.";
+NSCalendarsFullAccessUsageDescription = "Uyy Çentuğum! reads your calendar to show today's events.";
+NSRemindersFullAccessUsageDescription = "Uyy Çentuğum! needs this to add your notes to Reminders.";
+NSDesktopFolderUsageDescription = "Uyy Çentuğum! reads the Desktop to show new screenshots on the Shelf.";
+NSAppleEventsUsageDescription = "Uyy Çentuğum! controls Chrome to show your open tabs and take you to them.";
+NSCameraUsageDescription = "Uyy Çentuğum! shows your camera only to you while the Mirror is open. Nothing is saved.";
+NSDownloadsFolderUsageDescription = "To show your latest downloads on the Shelf.";

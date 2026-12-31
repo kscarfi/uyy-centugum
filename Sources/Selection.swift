@@ -10,20 +10,20 @@ final class SelectedText: ObservableObject {
     private var run = 0
 
     static let actions: [(String, String, String)] = [
-        ("Düzelt", "checkmark.seal", "Metnin yazım, noktalama ve anlatımını düzelt. Anlamını, dilini ve üslubunu değiştirme."),
-        ("Kısalt", "arrow.down.right.and.arrow.up.left", "Metni aynı dilde, önemli bilgileri koruyarak belirgin biçimde kısalt."),
-        ("Resmîleştir", "briefcase", "Metni aynı dilde, kibar ve resmî bir üslupla yeniden yaz."),
-        ("Türkçeye Çevir", "character.bubble", "Metni doğal bir Türkçeye çevir."),
-        ("İngilizceye Çevir", "globe", "Metni doğal bir İngilizceye çevir."),
-        ("Özetle", "text.alignleft", "Metni Türkçe, birkaç cümleyle özetle."),
-        ("Açıkla", "lightbulb", "Metnin ne anlattığını Türkçe ve basitçe açıkla.")]
+        (L("Düzelt"), "checkmark.seal", L("Metnin yazım, noktalama ve anlatımını düzelt. Anlamını, dilini ve üslubunu değiştirme.")),
+        (L("Kısalt"), "arrow.down.right.and.arrow.up.left", L("Metni aynı dilde, önemli bilgileri koruyarak belirgin biçimde kısalt.")),
+        (L("Resmîleştir"), "briefcase", L("Metni aynı dilde, kibar ve resmî bir üslupla yeniden yaz.")),
+        (L("Türkçeye Çevir"), "character.bubble", L("Metni doğal bir Türkçeye çevir.")),
+        (L("İngilizceye Çevir"), "globe", L("Metni doğal bir İngilizceye çevir.")),
+        (L("Özetle"), "text.alignleft", L("Metni Türkçe, birkaç cümleyle özetle.")),
+        (L("Açıkla"), "lightbulb", L("Metnin ne anlattığını Türkçe ve basitçe açıkla."))]
 
     /// ⌃⌥C
     func start() {
-        guard Access.trusted() else { Access.ask("Seçili metni almak"); return }
+        guard Access.trusted() else { Access.ask(L("Seçili metni almak")); return }
         grab { [self] t in
             guard let t, !t.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
-                Activities.shared.show(.message(icon: "selection.pin.in.out", text: "Önce bir metin seç"), for: 2); return
+                Activities.shared.show(.message(icon: "selection.pin.in.out", text: L("Önce bir metin seç")), for: 2); return
             }
             begin(t)
             Notches.shared.present(.selection)
@@ -65,7 +65,7 @@ final class SelectedText: ObservableObject {
         state = .working(name)
         Claude.shared.answer(instruction, text) { [weak self] r in
             guard let self, self.run == mine else { return }
-            self.state = r.map(State.done) ?? .failed("Claude yanıt vermedi. Bağlantını ve limitini kontrol edip tekrar dene.")
+            self.state = r.map(State.done) ?? .failed(L("Claude yanıt vermedi. Bağlantını ve limitini kontrol edip tekrar dene."))
         }
     }
     func back() { run += 1; state = .choosing }
@@ -82,21 +82,21 @@ struct SelectionPane: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
-            PaneHeader(title: "Seçili Metin", model: model) {
+            PaneHeader(title: L("Seçili Metin"), model: model) {
                 switch sel.state {
                 case .done(let r):
-                    Button("Başka İşlem") { sel.back() }.buttonStyle(PillButton())
-                    Button("Kopyala") { Clipboard.shared.deliver(r, model) }.buttonStyle(PillButton())
-                    Button("Yerine Yapıştır") { Clipboard.shared.deliver(r, model, paste: true) }.buttonStyle(PillButton(prominent: true)).keyboardShortcut(.defaultAction)
-                case .working, .failed: Button("Vazgeç") { sel.back() }.buttonStyle(PillButton())
+                    Button(L("Başka İşlem")) { sel.back() }.buttonStyle(PillButton())
+                    Button(L("Kopyala")) { Clipboard.shared.deliver(r, model) }.buttonStyle(PillButton())
+                    Button(L("Yerine Yapıştır")) { Clipboard.shared.deliver(r, model, paste: true) }.buttonStyle(PillButton(prominent: true)).keyboardShortcut(.defaultAction)
+                case .working, .failed: Button(L("Vazgeç")) { sel.back() }.buttonStyle(PillButton())
                 case .choosing: EmptyView()
                 }
             }
             switch sel.state {
             case .choosing: choose
-            case .working(let n): VStack(spacing: 10) { ProgressView().controlSize(.small); Text("\(n): Claude çalışıyor").foregroundStyle(Theme.secondary) }.frame(maxWidth: .infinity, maxHeight: .infinity)
+            case .working(let n): VStack(spacing: 10) { ProgressView().controlSize(.small); Text(L("\(n): Claude çalışıyor")).foregroundStyle(Theme.secondary) }.frame(maxWidth: .infinity, maxHeight: .infinity)
             case .done(let r): Module(padding: 14) { ScrollView { Text(r).font(.system(size: 14)).lineSpacing(3).textSelection(.enabled).frame(maxWidth: .infinity, alignment: .leading).padding(.bottom, 14) }.modifier(FadingScroll()) }
-            case .failed(let m): Empty(icon: "exclamationmark.triangle", title: "Olmadı", detail: m) { Button("Tekrar Dene") { sel.back() }.buttonStyle(PillButton()) }
+            case .failed(let m): Empty(icon: "exclamationmark.triangle", title: L("Olmadı"), detail: m) { Button(L("Tekrar Dene")) { sel.back() }.buttonStyle(PillButton()) }
             }
         }
         .animation(Motion.tab, value: sel.state)
@@ -112,12 +112,12 @@ struct SelectionPane: View {
                 }
             }
             HStack(spacing: 8) {
-                Field(label: "Ya da ne yapılacağını yaz", text: $own, icon: Brand.claude.rawValue).focused($typing).onSubmit(send)
-                Button("Gönder", action: send).buttonStyle(PillButton(prominent: true)).disabled(own.trimmingCharacters(in: .whitespaces).isEmpty)
+                Field(label: L("Ya da ne yapılacağını yaz"), text: $own, icon: Brand.claude.rawValue).focused($typing).onSubmit(send)
+                Button(L("Gönder"), action: send).buttonStyle(PillButton(prominent: true)).disabled(own.trimmingCharacters(in: .whitespaces).isEmpty)
             }
             Spacer(minLength: 0)
         }
         .onAppear { typing = true }
     }
-    private func send() { let t = own.trimmingCharacters(in: .whitespacesAndNewlines); if !t.isEmpty { sel.perform("İstediğin işlem", t, model) } }
+    private func send() { let t = own.trimmingCharacters(in: .whitespacesAndNewlines); if !t.isEmpty { sel.perform(L("İstediğin işlem"), t, model) } }
 }
