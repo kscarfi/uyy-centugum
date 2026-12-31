@@ -22,8 +22,8 @@ final class NotchModel: ObservableObject {
     @Published var draftQuery = ""
     @Published var draftText = ""
     @Published var peek = false // the small card: player or meeting
-    let hasNotch: Bool
-    let closedSize: CGSize
+    var hasNotch: Bool
+    var closedSize: CGSize
     var close: () -> Void = {}
     var expand: () -> Void = {}                // from the small card to the whole panel
     var openFrame: () -> CGRect = { .zero }    // on screen
