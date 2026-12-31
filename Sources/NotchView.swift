@@ -102,6 +102,7 @@ struct NotchView: View {
         guard model.hasNotch else { return nil }
         return media.track?.playing == true ? .music : nil
     }
+    private var wave: Bool { switch live { case .music, .news(.track): true; default: false } }
     private var bar: CGFloat { model.hasNotch ? model.closedSize.height : 30 }
     private var size: CGSize {
         if model.open { return CGSize(width: Metrics.width, height: Metrics.height(model, dock: settings.showDock)) }
@@ -142,6 +143,11 @@ struct NotchView: View {
             }
             // Nothing shows outside the black shape while it grows or draws in.
             .frame(width: size.width, height: size.height, alignment: .top).clipShape(shape)
+            // Outside that clip: the wave is drawn by the system, and a clip or blur around it can freeze it.
+            if !model.open, !model.peek, wave {
+                Equalizer().frame(width: 18, height: 14).padding(.trailing, 11).frame(width: size.width, height: bar, alignment: .trailing)
+                    .transition(.asymmetric(insertion: .opacity.animation(.easeOut(duration: 0.2).delay(0.2)), removal: .opacity.animation(.easeOut(duration: 0.08))))
+            }
         }
         .frame(width: size.width, height: size.height, alignment: .top)
         .clipShape(RoomForShadow(room: model.open ? Metrics.shadow : 0))
@@ -212,7 +218,7 @@ private struct Closed: View {
     }
     @ViewBuilder private var trailing: some View {
         switch kind {
-        case .music, .news(.track): Equalizer().frame(width: 18, height: 14)
+        case .music, .news(.track): Color.clear.frame(width: 18, height: 14) // the wave is drawn by NotchView
         case .timer:
             Group {
                 if let end = countdown.end { Text(timerInterval: Date.now...max(end, .now), countsDown: true) } else { Text(clock(countdown.remaining ?? 0)) }
@@ -311,7 +317,7 @@ private struct Peek: View {
 /// Moves on the window server, so it costs this app no processor time.
 struct Equalizer: NSViewRepresentable {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    func makeNSView(context: Context) -> NSView { Bars(moving: !reduceMotion && !ProcessInfo.processInfo.isLowPowerModeEnabled) }
+    func makeNSView(context: Context) -> NSView { Bars(moving: !reduceMotion) }
     func updateNSView(_ v: NSView, context: Context) {}
     private final class Bars: NSView {
         let moving: Bool

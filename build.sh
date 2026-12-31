@@ -36,8 +36,10 @@ if [[ -n "${CENTIK_SIGN:-}" ]]; then
   codesign --force --options runtime --timestamp -s "$CENTIK_SIGN" "$APP/Contents/Resources/NowPlaying.dylib"
   codesign --force --options runtime --timestamp --entitlements Resources/Centik.entitlements -s "$CENTIK_SIGN" "$APP"
 else
-  codesign --force -s - "$APP/Contents/Resources/NowPlaying.dylib"
-  codesign --force -s - "$APP"
+  # CENTIK_SELF is our own certificate: macOS still warns on a first download, but sees every
+  # version as the same app, so permissions survive updates. "-" ties them to one build.
+  codesign --force -s "${CENTIK_SELF:--}" "$APP/Contents/Resources/NowPlaying.dylib"
+  codesign --force -s "${CENTIK_SELF:--}" "$APP"
 fi
 if [[ "${1:-}" == dmg ]]; then
   rm -f "${B:?}/${NAME:?}.dmg"

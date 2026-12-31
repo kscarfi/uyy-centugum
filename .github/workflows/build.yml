@@ -41,6 +41,16 @@ jobs:
           [[ -n "$ID" ]] || { echo "Dosyada Developer ID Application sertifikası bulunamadı."; exit 1; }
           echo "CENTIK_SIGN=$ID" >> "$GITHUB_ENV"
 
+      # Kendi sertifikamız: sertifika.sh üretir, CENTIK_SERTIFIKA sırrında durur.
+      - name: Kendi sertifikamızı hazırla
+        if: env.CENTIK_SIGN == ''
+        env:
+          CERT: ${{ secrets.CENTIK_SERTIFIKA }}
+        run: |
+          [[ -n "$CERT" ]] || { echo "CENTIK_SERTIFIKA yok, sertifikasız imzalanacak."; exit 0; }
+          ID=$(bash .github/sertifika-hazirla.sh)
+          echo "CENTIK_SELF=$ID" >> "$GITHUB_ENV"
+
       - name: Derle
         run: ./build.sh dmg
 

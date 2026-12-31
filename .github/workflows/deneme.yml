@@ -19,7 +19,26 @@ jobs:
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v7
+      # Sertifika yolunu tek kullanımlık bir sertifikayla baştan sona dener.
+      - name: Deneme sertifikası
+        run: |
+          ./sertifika.sh --dosya "$RUNNER_TEMP/s.txt"
+          ID=$(CERT=$(cat "$RUNNER_TEMP/s.txt") bash .github/sertifika-hazirla.sh)
+          echo "CENTIK_SELF=$ID" >> "$GITHUB_ENV"
       - run: ./build.sh dmg
+      - name: İki ayrı derleme aynı uygulama sayılıyor mu
+        run: |
+          A="build/Uyy Çentuğum!.app"
+          codesign --verify --deep --strict "$A"
+          codesign -d -r- "$A" 2> /dev/null | sed -n 's/^designated => //p' | tee "$RUNNER_TEMP/kural"
+          grep -q 'certificate' "$RUNNER_TEMP/kural"
+          H1=$(codesign -dvvv "$A" 2>&1 | grep ^CDHash=)
+          ditto "$A" "$RUNNER_TEMP/yeni.app"; plutil -replace CFBundleVersion -string 999 "$RUNNER_TEMP/yeni.app/Contents/Info.plist"
+          codesign --force -s "$CENTIK_SELF" "$RUNNER_TEMP/yeni.app"
+          H2=$(codesign -dvvv "$RUNNER_TEMP/yeni.app" 2>&1 | grep ^CDHash=)
+          [[ "$H1" != "$H2" ]]
+          codesign --verify -R="$(cat "$RUNNER_TEMP/kural")" "$RUNNER_TEMP/yeni.app"
+          echo "Farklı derleme, aynı kimlik."
       - name: Test et
         env: { TZ: Europe/Istanbul }
         run: CENTIK_DMG="$PWD/build/Uyy Çentuğum!.dmg" "build/Uyy Çentuğum!.app/Contents/MacOS/Centik" --selftest
