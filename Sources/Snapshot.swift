@@ -115,6 +115,21 @@ enum Snapshot {
                 settings(i + 1)
             }
         }
+        // Real pictures of the screen, with the way in and out slowed down.
+        if CommandLine.arguments.contains("closing") {
+            print("reduced", Motion.reduced); fflush(stdout)
+            s.toured = true; s.lastTab = .controls; Motion.slow = 10
+            func shoot(_ n: String) {
+                let f = w.screen.frame, p = Process()
+                p.executableURL = URL(fileURLWithPath: "/usr/sbin/screencapture"); p.arguments = ["-x", "-R\(Int(f.midX - 400)),0,800,480", "\(dir)/t-\(n).png"]; try? p.run()
+            }
+            w.model.open = true; w.model.pinned = true
+            for i in 0..<5 { DispatchQueue.main.asyncAfter(deadline: .now() + 0.7 + Double(i) * 0.9) { shoot("a\(i)") } }
+            DispatchQueue.main.asyncAfter(deadline: .now() + 9) { w.model.pinned = false; w.model.open = false }
+            for i in 0..<9 { DispatchQueue.main.asyncAfter(deadline: .now() + 9.3 + Double(i) * 0.4) { shoot("k\(i)") } }
+            DispatchQueue.main.asyncAfter(deadline: .now() + 15) { exit(0) }
+            return
+        }
         func frames(_ w: NotchWindow) {
             for i in 1...10 { DispatchQueue.main.asyncAfter(deadline: .now() + Double(i) * 0.03) { save(w.panel.contentView!, "\(dir)/s2-close-\(String(format: "%02d", i)).png") } }
         }

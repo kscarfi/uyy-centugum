@@ -12,14 +12,19 @@ enum Theme {
 
 enum Motion {
     static var reduced: Bool { NSWorkspace.shared.accessibilityDisplayShouldReduceMotion }
+    #if DEV
+    static var slow = 1.0 // to look at an animation frame by frame
+    #else
+    private static let slow = 1.0
+    #endif
     private static func unless(_ a: Animation) -> Animation { reduced ? calm : a }
-    static var open: Animation { unless(.spring(duration: 0.46, bounce: 0.24)) }
-    static var close: Animation { unless(.spring(duration: 0.4, bounce: 0)) }
+    static var open: Animation { unless(.spring(duration: 0.46 * slow, bounce: 0.24)) }
+    static var close: Animation { unless(.spring(duration: 0.4 * slow, bounce: 0)) }
     static var tab: Animation { unless(.spring(duration: 0.38, bounce: 0.14)) }
     static var quick: Animation { unless(.snappy(duration: 0.2)) }
     static var press: Animation { unless(.spring(duration: 0.25, bounce: 0.4)) }
     /// How long what was inside takes to go while the shape draws in around it.
-    static let leave = Animation.easeOut(duration: 0.24)
+    static var leave: Animation { .easeOut(duration: 0.24 * slow) }
     static let calm = Animation.easeOut(duration: 0.15) // when Reduce Motion is on
 }
 

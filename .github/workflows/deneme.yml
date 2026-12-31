@@ -46,6 +46,8 @@ jobs:
           run() { "$@" > "out/$N.txt" 2>&1 & P=$!; for _ in $(seq "$S"); do kill -0 $P 2> /dev/null || return 0; sleep 1; done; echo "süre doldu" >> "out/$N.txt"; kill $P; }
           N=ekran-1 S=100 run "$A" --snapshot "$PWD/out"
           N=ekran-2 S=100 run "$A" --snapshot "$PWD/out" new
+          defaults write com.apple.universalaccess reduceMotion -bool false || true
+          N=kapanis S=30 run "$A" --snapshot "$PWD/out" closing
           N=canli-hover S=90 run "$A" --livetest hover "$PWD/out/canli-1.txt"
           N=canli-flow S=90 run "$A" --livetest flow "$PWD/out/canli-2.txt"
           tail -n 200 out/*.txt
