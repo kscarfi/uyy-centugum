@@ -133,6 +133,9 @@ enum Snapshot {
             let began = Date.now
             DispatchQueue.main.asyncAfter(deadline: .now() + 2) { w.open(keyboard: true) }
             DispatchQueue.main.asyncAfter(deadline: .now() + 4) { print("key", w.panel.isKeyWindow); shut = .now; w.close(); print("key after", w.panel.isKeyWindow); fflush(stdout) }
+            // Hidden and back, as after sleep: the wave has to go on.
+            DispatchQueue.main.asyncAfter(deadline: .now() + 6) { w.panel.orderOut(nil) }
+            DispatchQueue.main.asyncAfter(deadline: .now() + 6.4) { w.panel.orderFrontRegardless() }
             DispatchQueue.global().asyncAfter(deadline: .now() + 11) {
                 p.waitUntilExit()
                 filmFrames(film, dir)
