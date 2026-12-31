@@ -6,7 +6,7 @@ enum Snapshot {
     static func run(to dir: String) {
         let new = CommandLine.arguments.last == "new"
         let s = Settings.shared
-        s.welcomed = true
+        s.toured = true
         let art = NSImage(size: NSSize(width: 300, height: 300), flipped: false) { r in
             NSGradient(starting: .systemIndigo, ending: .systemPink)!.draw(in: r, angle: 60); return true
         }
@@ -56,7 +56,8 @@ enum Snapshot {
         shots.append(("5-claude-signedout", { Claude.shared.sample(.signedOut, [], []); s.lastTab = .claude }))
         shots.append(("6-media-empty", { Media.shared.sample(nil, nil); s.lastTab = .media }))
         shots.append(("7-clipboard-empty", { Clipboard.shared.sample([], images: [:]); s.lastTab = .clipboard }))
-        shots.append(("8-welcome", { s.welcomed = false }))
+        shots.append(("8-tour-1", { s.toured = false }))
+        for i in 1..<TourView.count { shots.append(("8-tour-\(i + 1)", { Permission.shared.sample(granted: i > 5); UserDefaults.standard.set(i, forKey: "tourPage") })) }
         if new {
             shots = []
             Search.shared.sample([("Notlar", "Notes"), ("Hesap Makinesi", "Calculator"), ("Önizleme", "Preview")].map { .init(path: "/System/Applications/\($0.1).app", name: $0.0, keys: [Search.fold($0.0), Search.fold($0.1)]) }, (try? Chrome.sample?.get()) ?? [])
@@ -74,6 +75,18 @@ enum Snapshot {
             shots.append(("n7-snippets", { pane(nil); UserDefaults.standard.set(true, forKey: "clipShowsSnippets"); s.lastTab = .clipboard }))
             shots.append(("n8-snippet-edit", { pane(.snippet(s.snippets[1].id)) }))
             shots.append(("n9-clipboard-queue", { pane(nil); UserDefaults.standard.set(false, forKey: "clipShowsSnippets"); PasteQueue.shared.sample(3) }))
+            shots.append(("r1-calc", { s.lastTab = .today; pane(.search); DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) { Search.shared.query = "1250 * 1,20" } }))
+            shots.append(("r2-emoji", { Search.shared.query = "kalp" }))
+            shots.append(("r3-files", { Search.shared.query = "teklif"; Search.shared.sample(files: [.init(path: NSHomeDirectory() + "/Documents/Müşteriler/Teklif 2027.pdf", name: "Teklif 2027.pdf", type: "com.adobe.pdf"), .init(path: NSHomeDirectory() + "/Downloads/teklif-taslak.png", name: "teklif-taslak.png", type: "public.png"), .init(path: NSHomeDirectory() + "/Desktop/Teklifler", name: "Teklifler", type: "public.folder")]) }))
+            shots.append(("r4-quit", { Search.shared.query = "kapat" }))
+            shots.append(("r5-filter", { pane(nil); s.lastTab = .clipboard; UserDefaults.standard.set(false, forKey: "clipShowsSnippets"); DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) { Clipboard.shared.filter = .kind(.image) } }))
+            shots.append(("r6-downloads", { UserDefaults.standard.set(true, forKey: "shelfShowsDownloads"); Downloads.shared.sample(.unasked, []); s.lastTab = .shelf }))
+            shots.append(("r7-strips", { UserDefaults.standard.set(false, forKey: "shelfShowsDownloads"); s.lastTab = .controls; s.addStrip("Kişisel"); s.add([Pin.whatsapp(name: "Ayşe Yılmaz", phone: "05320000000", viaApp: false)!, Pin.whatsapp(name: "Mehmet", phone: "05320000001", viaApp: false)!, .app("/System/Applications/Notes.app")]) }))
+            shots.append(("r8-strips-settled", { }))
+            shots.append(("r9-strip-new", { pane(.strip(nil)) }))
+            shots.append(("ra-update", { pane(nil); s.removeStrip(s.stripID); UndoOffer.shared.perform(); Updates.shared.sample(.available(.init(version: "2.4", notes: "", dmg: Updates.page, sha256: "", size: 1))); s.lastTab = .claude }))
+            shots.append(("rb-permission", { Permission.shared.sample(granted: false, lost: true); s.lastTab = .today }))
+            shots.append(("rc-device-open", { Activities.shared.show(.device(.init(icon: "display", name: "VG2448", on: true)), for: 3) }))
             shots.append(("na-level-open", { PasteQueue.shared.sample(nil); s.lastTab = .today; s.add([.space(Space(), name: "Tasarım")]); Activities.shared.show(.level(icon: "speaker.wave.3.fill", value: 0.45), for: 3) }))
         }
         func pane(_ k: AddKind?) { DockStrip.sample = (nil, k); NotificationCenter.default.post(name: .init("sample"), object: nil) }
@@ -86,7 +99,7 @@ enum Snapshot {
         }
         let panes: [SettingsPane] = SettingsPane.allCases
         func settings(_ i: Int) {
-            guard i < panes.count else { w.model.open = false; s.welcomed = true; full()
+            guard i < panes.count else { w.model.open = false; s.toured = true; full()
                 let closed: [(String, () -> Void)] = [("0-closed", {}), ("0-news-track", { Activities.shared.show(.track(title: "Gece Yarısı Treni", artist: "Örnek Sanatçı"), for: 9) }),
                     ("0-news-power", { Activities.shared.show(.power(level: 64, charging: true), for: 9) }), ("0-news-message", { Activities.shared.show(.message(icon: "eyedropper", text: "#E0825F kopyalandı"), for: 9) }),
                     ("0-news-timer", { Activities.shared.show(.timerDone, for: 9) }), ("0-timer", { Activities.shared.clear(); Countdown.shared.start(754) })]
@@ -102,6 +115,24 @@ enum Snapshot {
                 settings(i + 1)
             }
         }
+        // Real pictures of the screen, with the way in and out slowed down.
+        if CommandLine.arguments.contains("closing") {
+            print("reduced", Motion.reduced); fflush(stdout)
+            s.toured = true; s.lastTab = .controls; Motion.slow = 10
+            func shoot(_ n: String) {
+                let f = w.screen.frame, p = Process()
+                p.executableURL = URL(fileURLWithPath: "/usr/sbin/screencapture"); p.arguments = ["-x", "-R\(Int(f.midX - 400)),0,800,480", "\(dir)/t-\(n).png"]; try? p.run()
+            }
+            w.model.open = true; w.model.pinned = true
+            for i in 0..<5 { DispatchQueue.main.asyncAfter(deadline: .now() + 0.7 + Double(i) * 0.9) { shoot("a\(i)") } }
+            DispatchQueue.main.asyncAfter(deadline: .now() + 9) { w.model.pinned = false; w.model.open = false }
+            for i in 0..<9 { DispatchQueue.main.asyncAfter(deadline: .now() + 9.3 + Double(i) * 0.4) { shoot("k\(i)") } }
+            DispatchQueue.main.asyncAfter(deadline: .now() + 15) { exit(0) }
+            return
+        }
+        func frames(_ w: NotchWindow) {
+            for i in 1...10 { DispatchQueue.main.asyncAfter(deadline: .now() + Double(i) * 0.03) { save(w.panel.contentView!, "\(dir)/s2-close-\(String(format: "%02d", i)).png") } }
+        }
         /// The small card, the closed notch and the separate windows.
         func small() {
             w.model.open = false; Activities.shared.clear(); full()
@@ -112,6 +143,10 @@ enum Snapshot {
                 ("p4-closed-meeting", { w.model.peek = false; Meetings.shared.sample(.soon(soon, started: false)) }, main), ("p5-closed-call", { Meetings.shared.sample(.call(soon)) }, main),
                 ("p6-closed-queue", { Meetings.shared.sample(nil); PasteQueue.shared.sample(3) }, main), ("p7-closed-level", { PasteQueue.shared.sample(nil); Activities.shared.show(.level(icon: "sun.max.fill", value: 0.7), for: 9) }, main),
                 ("p8-closed-shot", { Activities.shared.show(.shot(art), for: 9) }, main), ("p9-closed-claude", { Activities.shared.show(.message(icon: "hand.raised.fill", text: "Ödeme akışı hata düzeltmesi onay bekliyor"), for: 9) }, main),
+                ("p8b-closed-display", { Activities.shared.clear(); Activities.shared.show(.device(.init(icon: "display", name: "VG2448", on: true)), for: 1) }, main), ("p8c-closed-mouse-off", { Activities.shared.clear(); Activities.shared.show(.device(.init(icon: "computermouse.fill", name: "MX Master 3S", on: false)), for: 9) }, main),
+                ("p8d-closed-headphones", { Activities.shared.clear(); Activities.shared.show(.device(.init(icon: "airpodspro", name: "Kemençeci AirPods Pro", on: true, battery: 84)), for: 9) }, main), ("p8e-closed-limit", { Activities.shared.clear(); Activities.shared.show(.message(icon: Brand.claude.rawValue, text: "5 saatlik oturum %82 doldu"), for: 9) }, main),
+                // The way out, a frame at a time.
+                ("s0-close", { Activities.shared.clear(); Meetings.shared.sample(nil); w.model.open = true }, main), ("s1-close", { w.model.open = false; frames(w) }, main),
                 ("q1-chrome", { w.model.open = true; Activities.shared.clear(); ChromeTabsList.sample(w.model) }, { Flyout.shared.view ?? main() }),
                 ("q2-preview-image", { ClipPreview.show(clips[1], model: w.model); ClipPreview.hover(clips[1], true, model: w.model) }, { Flyout.shared.view ?? main() }),
                 ("q3-preview-text", { ClipPreview.show(Clip(kind: .text, text: String(repeating: "Toplantı notu: sprint sonunda demo var, sunumu perşembeye kadar hazırla.\n", count: 7), hash: "x"), model: w.model) }, { Flyout.shared.view ?? main() }),

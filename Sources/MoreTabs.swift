@@ -154,37 +154,62 @@ private struct TimerCard: View {
 struct ShelfTab: View {
     let model: NotchModel
     @ObservedObject private var shelf = Shelf.shared
+    @ObservedObject private var downloads = Downloads.shared
+    @AppStorage("shelfShowsDownloads") private var showDownloads = false
     @State private var targeted = false
     var body: some View {
-        Group {
-            if shelf.files.isEmpty {
-                Empty(icon: "tray.and.arrow.down", title: targeted ? "Bırak, dursun" : "Dosyaları buraya bırak", detail: "Dosyayı çentiğe sürükle, pencere değiştir, sonra istediğin yere geri sürükle.\nAsılları yerinde kalır.")
-                    .overlay(RoundedRectangle(cornerRadius: Theme.radius, style: .continuous).strokeBorder(style: .init(lineWidth: 1.5, dash: [6, 5])).foregroundStyle(targeted ? Color.accentColor : .white.opacity(0.22)))
-            } else {
-                VStack(spacing: 10) {
-                    HStack(spacing: 8) {
-                        Text(shelf.files.count == 1 ? "1 öğe" : "\(shelf.files.count) öğe").font(.headline).contentTransition(.numericText())
-                        Spacer()
-                        Button { shelf.airDrop(shelf.files); model.dismiss() } label: { HStack(spacing: 5) { if let i = NSSharingService(named: .sendViaAirDrop)?.image { Image(nsImage: i).resizable().frame(width: 16, height: 16) }; Text("AirDrop") } }.buttonStyle(PillButton())
-                        Button("Rafı Boşalt") { shelf.clear() }.buttonStyle(PillButton()).help("Dosyalar silinmez, yalnızca raftan kalkar")
-                    }
-                    ScrollView(.horizontal) {
-                        HStack(spacing: 10) { ForEach(shelf.files, id: \.self) { ShelfItem(url: $0, model: model).transition(.pop) } }.frame(maxHeight: .infinity)
-                    }
-                    .scrollIndicators(.never)
-                    .background(RoundedRectangle(cornerRadius: Theme.radius, style: .continuous).strokeBorder(Color.accentColor, lineWidth: 2).opacity(targeted ? 1 : 0))
+        VStack(spacing: 10) {
+            HStack(spacing: 8) {
+                Choice(options: [(shelf.files.isEmpty ? "Raf" : "Raf \(shelf.files.count)", false), ("İndirilenler", true)], value: $showDownloads).padding(2).background(Capsule().fill(Theme.card))
+                Spacer()
+                if showDownloads {
+                    if downloads.state == .ready { Button("Klasörü Aç") { NSWorkspace.shared.open(Downloads.folder); model.dismiss() }.buttonStyle(PillButton()) }
+                } else if !shelf.files.isEmpty {
+                    Button { shelf.airDrop(shelf.files); model.dismiss() } label: { HStack(spacing: 5) { if let i = NSSharingService(named: .sendViaAirDrop)?.image { Image(nsImage: i).resizable().frame(width: 16, height: 16) }; Text("AirDrop") } }.buttonStyle(PillButton())
+                    Button("Rafı Boşalt") { shelf.clear() }.buttonStyle(PillButton()).help("Dosyalar silinmez, yalnızca raftan kalkar")
                 }
             }
+            .frame(height: 28)
+            if showDownloads { recent } else { parked }
         }
         .animation(Motion.tab, value: shelf.files)
+        .animation(Motion.tab, value: downloads.files)
+        .animation(Motion.tab, value: showDownloads)
         .animation(Motion.quick, value: targeted)
-        .onDrop(of: [.fileURL, .url], isTargeted: $targeted) { _ in DragFiles.drop(at: nil) }
-        .onAppear { shelf.prune() }
+        .onDrop(of: [.fileURL, .url], isTargeted: $targeted) { _ in showDownloads = false; return DragFiles.drop(at: nil) }
+        .onAppear { if model.receiving { showDownloads = false }; shelf.prune(); if showDownloads { downloads.watch() } }
+        .onChange(of: showDownloads) { if showDownloads { downloads.watch() } else { downloads.rest() } }
+        .onDisappear { downloads.rest() }
+    }
+    @ViewBuilder private var parked: some View {
+        if shelf.files.isEmpty {
+            Empty(icon: "tray.and.arrow.down", title: targeted ? "Bırak, dursun" : "Dosyaları buraya bırak", detail: "Dosyayı çentiğe sürükle, pencere değiştir, sonra istediğin yere geri sürükle.\nAsılları yerinde kalır.")
+                .overlay(RoundedRectangle(cornerRadius: Theme.radius, style: .continuous).strokeBorder(style: .init(lineWidth: 1.5, dash: [6, 5])).foregroundStyle(targeted ? Color.accentColor : .white.opacity(0.22)))
+        } else {
+            row(shelf.files, false).background(RoundedRectangle(cornerRadius: Theme.radius, style: .continuous).strokeBorder(Color.accentColor, lineWidth: 2).opacity(targeted ? 1 : 0))
+        }
+    }
+    @ViewBuilder private var recent: some View {
+        switch downloads.state {
+        case .unasked:
+            Empty(icon: "arrow.down.circle", title: "Son indirdiklerin elinin altında", detail: "İnen dosyayı klasör açmadan sürükleyip bırakırsın.\nmacOS, İndirilenler klasörü için bir kez izin ister.") { Button("Göster") { downloads.connect() }.buttonStyle(PillButton(prominent: true)) }
+        case .denied:
+            Empty(icon: "hand.raised", title: "İndirilenler klasörü kapalı", detail: "Dosyalar ve Klasörler'de Uyy Çentuğum! için İndirilenler'i aç.") { Button("Ayarları Aç") { Downloads.openPermission(); model.dismiss() }.buttonStyle(PillButton(prominent: true)) }
+        case .ready:
+            if downloads.files.isEmpty { Empty(icon: "arrow.down.circle", title: "İndirilenler boş", detail: "Yeni inen dosyalar burada belirir.") } else { row(downloads.files, true) }
+        }
+    }
+    private func row(_ files: [URL], _ download: Bool) -> some View {
+        ScrollView(.horizontal) {
+            HStack(spacing: 10) { ForEach(files, id: \.self) { ShelfItem(url: $0, download: download, model: model).transition(.pop) } }.frame(maxHeight: .infinity)
+        }
+        .scrollIndicators(.never)
     }
 }
 
 private struct ShelfItem: View {
     let url: URL
+    let download: Bool
     let model: NotchModel
     @ObservedObject private var shelf = Shelf.shared
     @State private var hover = false
@@ -199,20 +224,23 @@ private struct ShelfItem: View {
             .background(RoundedRectangle(cornerRadius: Theme.radius, style: .continuous).fill(hover ? Theme.cardHover : Theme.card)).contentShape(Rectangle())
         }
         .buttonStyle(.press)
-        .overlay(alignment: .topTrailing) { if hover { IconButton(icon: "xmark", label: "Raftan kaldır", active: true, size: 24, glyph: 10) { shelf.remove(url) }.background(Circle().fill(.black.opacity(0.7))).padding(5) } }
+        .overlay(alignment: .topTrailing) { if hover { IconButton(icon: download ? "tray.and.arrow.down" : "xmark", label: download ? "Rafa koy" : "Raftan kaldır", active: true, size: 24, glyph: 10) { act() }.background(Circle().fill(.black.opacity(0.7))).padding(5) } }
         .onHover { hover = $0 }
         .animation(Motion.quick, value: hover)
         .onDrag { NSItemProvider(contentsOf: url) ?? NSItemProvider() }
         .help(url.path)
-        .accessibilityAction(named: "Raftan kaldır") { shelf.remove(url) }
+        .accessibilityAction(named: download ? "Rafa koy" : "Raftan kaldır") { act() }
         .contextMenu {
             Button("Aç") { NSWorkspace.shared.open(url); model.dismiss() }
             Button("Finder'da Göster") { NSWorkspace.shared.activateFileViewerSelecting([url]); model.dismiss() }
             Button("AirDrop ile Gönder") { shelf.airDrop([url]); model.dismiss() }
             Button("Kopyala") { NSPasteboard.general.clearContents(); NSPasteboard.general.writeObjects([url as NSURL]) }
             Divider()
-            Button("Raftan Kaldır") { shelf.remove(url) }
+            Button(download ? "Rafa Koy" : "Raftan Kaldır") { act() }
         }
         .onAppear { shelf.loadThumb(url) }
+    }
+    private func act() {
+        if download { shelf.add([url]); Haptic.tap(); Activities.shared.show(.message(icon: "tray.and.arrow.down.fill", text: "Rafa eklendi"), for: 1.4) } else { shelf.remove(url) }
     }
 }

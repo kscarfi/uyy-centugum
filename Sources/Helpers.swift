@@ -179,7 +179,7 @@ final class CodeAlerts: ObservableObject {
     #!/bin/sh
     # Uyy Çentuğum!: Claude Code bitince ya da onay bekleyince çentikte haber verir.
     in=$(cat)
-    pgrep -x Centik >/dev/null || exit 0
+    pgrep -ax Centik >/dev/null || exit 0
     f() { printf %s "$in" | /usr/bin/plutil -extract "$1" raw -o - - 2>/dev/null; }
     e=$(f hook_event_name)
     # Still waiting for background work: not finished yet.

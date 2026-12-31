@@ -12,12 +12,19 @@ enum Theme {
 
 enum Motion {
     static var reduced: Bool { NSWorkspace.shared.accessibilityDisplayShouldReduceMotion }
+    #if DEV
+    static var slow = 1.0 // to look at an animation frame by frame
+    #else
+    private static let slow = 1.0
+    #endif
     private static func unless(_ a: Animation) -> Animation { reduced ? calm : a }
-    static var open: Animation { unless(.spring(duration: 0.46, bounce: 0.24)) }
-    static var close: Animation { unless(.spring(duration: 0.36, bounce: 0.08)) }
+    static var open: Animation { unless(.spring(duration: 0.46 * slow, bounce: 0.24)) }
+    static var close: Animation { unless(.spring(duration: 0.4 * slow, bounce: 0)) }
     static var tab: Animation { unless(.spring(duration: 0.38, bounce: 0.14)) }
     static var quick: Animation { unless(.snappy(duration: 0.2)) }
     static var press: Animation { unless(.spring(duration: 0.25, bounce: 0.4)) }
+    /// How long what was inside takes to go while the shape draws in around it.
+    static var leave: Animation { .easeOut(duration: 0.24 * slow) }
     static let calm = Animation.easeOut(duration: 0.15) // when Reduce Motion is on
 }
 
@@ -53,7 +60,7 @@ private struct Focus: ViewModifier {
 extension AnyTransition {
     static let island = AnyTransition.asymmetric(
         insertion: .modifier(active: Focus(blur: 14, scale: 0.86, opacity: 0, x: 0), identity: Focus(blur: 0, scale: 1, opacity: 1, x: 0)),
-        removal: .modifier(active: Focus(blur: 10, scale: 0.9, opacity: 0, x: 0), identity: Focus(blur: 0, scale: 1, opacity: 1, x: 0)).animation(.easeOut(duration: 0.14)))
+        removal: .modifier(active: Focus(blur: 18, scale: 0.72, opacity: 0, x: 0), identity: Focus(blur: 0, scale: 1, opacity: 1, x: 0)).animation(Motion.leave))
     static func slide(_ d: CGFloat) -> AnyTransition {
         .asymmetric(insertion: .modifier(active: Focus(blur: 8, scale: 0.97, opacity: 0, x: 46 * d, anchor: .center), identity: Focus(blur: 0, scale: 1, opacity: 1, x: 0, anchor: .center)),
                     removal: .modifier(active: Focus(blur: 8, scale: 0.97, opacity: 0, x: -46 * d, anchor: .center), identity: Focus(blur: 0, scale: 1, opacity: 1, x: 0, anchor: .center)).animation(.easeOut(duration: 0.16)))
@@ -105,6 +112,9 @@ struct NotchView: View {
         let shape = NotchShape(top: model.open ? 10 : model.hasNotch || live != nil ? 6 : 0, bottom: corner)
         ZStack(alignment: .top) {
             shape.fill(.black).shadow(color: .black.opacity(model.open ? 0.5 : 0), radius: 18, y: 8)
+            // A real container, not a Group: what is leaving keeps its last size, so the
+            // clip that follows the shape has to belong to something that stays.
+            ZStack(alignment: .top) {
             if model.open {
                 Panel(model: model)
                     .frame(width: Metrics.width, height: size.height, alignment: .top)
@@ -115,9 +125,12 @@ struct NotchView: View {
                 Closed(kind: live, bar: bar, notch: model.closedSize.width, artwork: media.artwork)
                     .transition(reduceMotion ? .opacity : .island)
             }
+            }
+            // Nothing shows outside the black shape while it grows or draws in.
+            .frame(width: size.width, height: size.height, alignment: .top).clipShape(shape)
         }
         .frame(width: size.width, height: size.height, alignment: .top)
-        .clipShape(RoomForShadow(open: model.open))
+        .clipShape(RoomForShadow(room: model.open ? Metrics.shadow : 0))
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         .animation(reduceMotion ? Motion.calm : model.open ? Motion.open : Motion.close, value: model.open)
         .animation(reduceMotion ? Motion.calm : model.peek ? Motion.open : Motion.close, value: model.peek)
@@ -131,8 +144,10 @@ struct NotchView: View {
 }
 
 private struct RoomForShadow: Shape {
-    let open: Bool
-    func path(in r: CGRect) -> Path { Path(CGRect(x: r.minX - Metrics.shadow, y: r.minY, width: r.width + Metrics.shadow * 2, height: r.height + (open ? Metrics.shadow : 0))) }
+    /// Shrinks with the panel, so the shadow fades instead of being cut off.
+    var room: CGFloat
+    var animatableData: CGFloat { get { room } set { room = newValue } }
+    func path(in r: CGRect) -> Path { Path(CGRect(x: r.minX - Metrics.shadow, y: r.minY, width: r.width + Metrics.shadow * 2, height: r.height + max(0, room))) }
 }
 
 // MARK: Closed notch
@@ -173,6 +188,8 @@ private struct Closed: View {
         case .news(.level(let icon, let v)): Image(systemName: icon, variableValue: v).font(.system(size: 13, weight: .semibold))
         case .news(.shot(let i)):
             if let i { Image(nsImage: i).resizable().aspectRatio(contentMode: .fill).frame(width: 26, height: 20).clipShape(RoundedRectangle(cornerRadius: 4, style: .continuous)) } else { Image(systemName: "photo") }
+        case .news(.device(let n)):
+            Image(systemName: n.icon).font(.system(size: 14, weight: .semibold)).symbolRenderingMode(.hierarchical).foregroundStyle(n.on ? .white : Theme.secondary)
         case .timer: Image(systemName: "timer").font(.system(size: 14, weight: .semibold)).foregroundStyle(.orange)
         case .news(.power(let l, let c)):
             Image(systemName: c ? "bolt.fill" : l <= 20 ? "battery.25percent" : "battery.75percent").font(.system(size: 13, weight: .semibold)).foregroundStyle(c ? .green : l <= 20 ? Theme.danger : .white)
@@ -194,6 +211,9 @@ private struct Closed: View {
             Text(timerInterval: Date.now...max(i.end, .now), countsDown: true).font(.system(size: 13, weight: .medium, design: .rounded)).monospacedDigit().foregroundStyle(Theme.secondary).frame(width: 60, alignment: .trailing).multilineTextAlignment(.trailing)
         case .queue(let n): Text("\(n)").font(.system(size: 13, weight: .bold, design: .rounded)).monospacedDigit().foregroundStyle(.yellow).contentTransition(.numericText())
         case .news(.level(_, let v)): Text("%\(Int((v * 100).rounded()))").font(.system(size: 13, weight: .semibold, design: .rounded)).monospacedDigit().contentTransition(.numericText())
+        case .news(.device(let n)):
+            if let b = n.battery, n.on { Text("%\(b)").font(.system(size: 13, weight: .semibold, design: .rounded)).monospacedDigit().foregroundStyle(b <= 20 ? Theme.danger : .green) }
+            else { Image(systemName: n.on ? "checkmark.circle.fill" : "minus.circle.fill").font(.system(size: 14, weight: .semibold)).symbolRenderingMode(.hierarchical).foregroundStyle(n.on ? .green : Theme.secondary) }
         case .news(.shot): Image(systemName: "tray.and.arrow.down.fill").font(.system(size: 12, weight: .semibold)).foregroundStyle(Theme.secondary)
         case .news(.power(let l, let c)):
             Text("%\(l)").font(.system(size: 13, weight: .semibold, design: .rounded)).monospacedDigit().foregroundStyle(c ? .green : l <= 20 ? Theme.danger : .white)
@@ -206,13 +226,25 @@ private struct Closed: View {
             HStack(spacing: 6) { Text(title).fontWeight(.semibold); if !artist.isEmpty { Text(artist).foregroundStyle(Theme.secondary) } }
                 .font(.callout).lineLimit(1).padding(.horizontal, 18).frame(height: 24)
         case .news(.message(let icon, let text)):
-            Label(text, systemImage: icon).font(.callout.weight(.medium)).lineLimit(1).frame(height: 22)
+            Notice(icon: icon, text: text).padding(.horizontal, 14).frame(height: 22)
+        case .news(.device(let n)):
+            HStack(spacing: 5) { Text(n.name).fontWeight(.semibold).truncationMode(.middle); Text(n.words).foregroundStyle(Theme.secondary).layoutPriority(1) }
+                .font(.callout).lineLimit(1).padding(.horizontal, 18).frame(height: 22)
         case .news(.level(_, let v)): LevelBar(value: v).frame(width: 250, height: 5).frame(height: 16)
         case .news(.shot): Text("Ekran görüntüsü Rafta").font(.callout.weight(.medium)).lineLimit(1).frame(height: 22)
         case .news(.timerDone):
             Label("Süre doldu", systemImage: "bell.fill").font(.title3.weight(.semibold)).foregroundStyle(.orange).frame(height: 32)
         default: EmptyView()
         }
+    }
+}
+
+/// One line of news with its symbol.
+struct Notice: View {
+    let icon: String, text: String
+    var body: some View {
+        Label { Text(text) } icon: { Glyph(icon, size: 13).foregroundStyle(Brand(rawValue: icon)?.tint ?? .white) }
+            .labelStyle(TightLabel(spacing: 6)).font(.callout.weight(.medium)).lineLimit(1)
     }
 }
 
@@ -324,7 +356,7 @@ private struct Panel: View {
     var body: some View {
         VStack(spacing: 0) {
             Header(model: model).padding(.horizontal, 6).frame(height: Metrics.header(model))
-            if settings.welcomed {
+            if settings.toured {
                 TabBar(model: model, selected: model.adding == nil ? tab : nil, highlight: targeted && DragFiles.forShelf ? .shelf : nil).frame(height: Metrics.tabs).padding(.top, 6)
                 ZStack {
                     if let adding = model.adding { screen(adding).id(adding).transition(reduceMotion ? .opacity : .slide(1)) }
@@ -340,6 +372,11 @@ private struct Panel: View {
                         HStack(spacing: 10) { Image(systemName: icon, variableValue: v).frame(width: 20); LevelBar(value: v).frame(width: 170, height: 5); Text("%\(Int((v * 100).rounded()))").monospacedDigit().frame(width: 42, alignment: .trailing) }
                             .font(.callout.weight(.semibold)).padding(.horizontal, 14).frame(height: 30).background(Capsule().fill(Color(white: 0.22))).overlay(Capsule().strokeBorder(.white.opacity(0.14)))
                             .shadow(color: .black.opacity(0.5), radius: 10, y: 3).padding(.bottom, 6).transition(.pop)
+                    } else if case .device(let n)? = news.current {
+                        HStack(spacing: 7) { Image(systemName: n.icon).symbolRenderingMode(.hierarchical); Text(n.name).fontWeight(.semibold); Text(n.words).foregroundStyle(Theme.secondary) }
+                            .font(.callout).lineLimit(1).modifier(Toast())
+                    } else if case .message(let i, let t)? = news.current {
+                        Notice(icon: i, text: t).modifier(Toast())
                     } else if let u = undo.current {
                         HStack(spacing: 10) {
                             Text(u.text).font(.callout.weight(.medium)).lineLimit(1)
@@ -350,9 +387,10 @@ private struct Panel: View {
                     }
                 }
                 .animation(Motion.tab, value: undo.current?.id)
+                .animation(Motion.tab, value: news.current)
                 if settings.showDock { DockStrip(model: model, highlight: targeted && DragFiles.forStrip).frame(height: Metrics.dock) }
             } else {
-                Welcome(model: model)
+                TourView(model: model)
             }
         }
         .padding(.horizontal, Metrics.margin)
@@ -383,12 +421,22 @@ private struct Panel: View {
     }
 }
 
+/// A small capsule over the bottom of the panel.
+private struct Toast: ViewModifier {
+    func body(content: Content) -> some View {
+        content.padding(.horizontal, 14).frame(height: 30).background(Capsule().fill(Color(white: 0.22))).overlay(Capsule().strokeBorder(.white.opacity(0.14)))
+            .shadow(color: .black.opacity(0.5), radius: 10, y: 3).padding(.bottom, 6).transition(.pop)
+    }
+}
+
 private struct Header: View {
     @ObservedObject var model: NotchModel
     @ObservedObject private var settings = Settings.shared
     @ObservedObject private var system = SystemControls.shared
     @ObservedObject private var claude = Claude.shared
     @ObservedObject private var agenda = Agenda.shared
+    @ObservedObject private var updates = Updates.shared
+    @ObservedObject private var permission = Permission.shared
 
     var body: some View {
         HStack(spacing: 10) {
@@ -406,6 +454,7 @@ private struct Header: View {
                 .buttonStyle(.press).foregroundStyle(Theme.secondary).help(e.title)
             }
             Spacer()
+            if settings.toured { notice }
             if let l = claude.worst, l.percent >= 80, Settings.shared.lastTab != .claude {
                 Button { Settings.shared.lastTab = .claude } label: {
                     HStack(spacing: 5) { Circle().fill(l.percent >= 90 ? Theme.danger : Theme.warn).frame(width: 7, height: 7); Text("\(l.name) %\(l.percent)") }
@@ -420,6 +469,29 @@ private struct Header: View {
         }
         .font(.callout.weight(.medium))
         .monospacedDigit()
+    }
+
+    /// At most one thing that wants a click: the permission first, because things do not work without it.
+    @ViewBuilder private var notice: some View {
+        if permission.lost && !permission.waiting {
+            chip("hand.raised.fill", "İzni yenile", Theme.warn) { model.close(); permission.request(open: true) }
+                .help("macOS, güncellemeden sonra Erişilebilirlik iznini yeniden istiyor")
+        } else {
+            switch updates.state {
+            case .available(let r): chip("arrow.down.circle.fill", "\(r.version) sürümünü kur", .blue) { updates.install() }.help("İndirir, kurar ve Çentuğum'u yeniden açar")
+            case .downloading(_, let p): Text("İndiriliyor %\(Int(p * 100))").foregroundStyle(Theme.secondary)
+            case .installing: Text("Kuruluyor").foregroundStyle(Theme.secondary)
+            case .failed: chip("exclamationmark.triangle.fill", "Güncellenemedi", Theme.warn) { model.close(); SettingsWindow.show(.general) }
+            default: EmptyView()
+            }
+        }
+    }
+    private func chip(_ icon: String, _ text: String, _ tint: Color, _ run: @escaping () -> Void) -> some View {
+        Button(action: run) {
+            HStack(spacing: 5) { Image(systemName: icon).foregroundStyle(tint); Text(text) }
+                .padding(.horizontal, 9).frame(height: 22).background(Capsule().fill(Theme.card)).contentShape(Capsule())
+        }
+        .buttonStyle(.press)
     }
 }
 
@@ -437,7 +509,7 @@ private struct TabBar: View {
         HStack(spacing: 2) {
             ForEach(Array(settings.visibleTabs.enumerated()), id: \.element) { i, t in
                 Button { model.adding = nil; settings.lastTab = t } label: {
-                    Label(t == .shelf && !shelf.files.isEmpty ? "\(t.title) \(shelf.files.count)" : t.title, systemImage: t.icon)
+                    Label { Text(t == .shelf && !shelf.files.isEmpty ? "\(t.title) \(shelf.files.count)" : t.title) } icon: { Glyph(t.icon, size: 12) }
                         .labelStyle(TightLabel(spacing: 5))
                         .symbolVariant(t == selected ? .fill : .none)
                         .symbolEffect(.bounce.up, options: .speed(1.4), value: reduceMotion ? false : t == selected)
@@ -486,37 +558,11 @@ struct SpringTab: DropDelegate {
     static let hold = 0.45
     func dropEntered(info: DropInfo) {
         over = tab
-        DispatchQueue.main.asyncAfter(deadline: .now() + Self.hold) { if over == tab, Settings.shared.lastTab != tab { Settings.shared.lastTab = tab; NSHapticFeedbackManager.defaultPerformer.perform(.alignment, performanceTime: .now) } }
+        DispatchQueue.main.asyncAfter(deadline: .now() + Self.hold) { if over == tab, Settings.shared.lastTab != tab { Settings.shared.lastTab = tab; Haptic.tap() } }
     }
     func dropUpdated(info: DropInfo) -> DropProposal? { .init(operation: DragFiles.forShelf || DragFiles.forStrip ? .copy : .cancel) }
     func dropExited(info: DropInfo) { if over == tab { over = nil } }
     func performDrop(info: DropInfo) -> Bool { over = nil; return DragFiles.drop(at: nil) }
-}
-
-private struct Welcome: View {
-    @ObservedObject var model: NotchModel
-    @State private var login = true
-    @State private var message: String?
-    var body: some View {
-        VStack(spacing: 12) {
-            Spacer()
-            Image(nsImage: NSApp.applicationIconImage).resizable().frame(width: 84, height: 84).accessibilityHidden(true)
-            Text("Uyy, Çentuğum hazır!").font(.title.weight(.semibold))
-            Text(model.hasNotch
-                 ? "İmleci ekranın üst ortasındaki çentiğe götür, bu panel açılır.\nUzaklaşınca kendiliğinden kapanır."
-                 : "İmleci ekranın üst ortasındaki siyah çizgiye götür, bu panel açılır.\nUzaklaşınca kendiliğinden kapanır.")
-                .multilineTextAlignment(.center).foregroundStyle(Theme.secondary).lineSpacing(3)
-            Toggle("Mac açılınca Çentuğum da başlasın", isOn: $login).toggleStyle(.checkbox).padding(.top, 6)
-            if let message { Text(message).font(.callout).foregroundStyle(Theme.warn).multilineTextAlignment(.center) }
-            Button("Başla") {
-                if login, message == nil, let m = Settings.shared.setLaunchAtLogin(true) { message = m; login = false; return }
-                withAnimation(Motion.tab) { Settings.shared.welcomed = true }
-            }
-            .buttonStyle(PillButton(prominent: true)).keyboardShortcut(.defaultAction).padding(.top, 4)
-            Spacer()
-        }
-        .font(.body)
-    }
 }
 
 // MARK: Shared pieces
@@ -644,7 +690,7 @@ struct BarSlider: View {
             .animation(drag == nil ? .smooth(duration: 0.25) : nil, value: v)
             .animation(Motion.quick, value: grow)
             .gesture(DragGesture(minimumDistance: 0)
-                .onChanged { let n = min(1, max(0, $0.location.x / g.size.width)); drag = n; onChange(n) }
+                .onChanged { let n = min(1, max(0, $0.location.x / g.size.width)); if n == 0 || n == 1, let d = drag, d != n { Haptic.step() }; drag = n; onChange(n) }
                 .onEnded { let n = min(1, max(0, $0.location.x / g.size.width)); onEnd?(n); drag = nil })
         }
         .frame(height: max(24, height))
@@ -708,7 +754,7 @@ struct Field: View {
     var icon: String?
     var body: some View {
         HStack(spacing: 6) {
-            if let icon { Image(systemName: icon).foregroundStyle(Theme.secondary) }
+            if let icon { Glyph(icon, size: 12).foregroundStyle(Brand(rawValue: icon)?.tint ?? Theme.secondary) }
             TextField("", text: $text).textFieldStyle(.plain).modifier(Hint(text: label, shown: text.isEmpty)).accessibilityLabel(label)
         }
         .font(.body).padding(.horizontal, 10).frame(height: 28).background(Capsule().fill(Theme.card))

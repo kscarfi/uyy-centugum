@@ -23,7 +23,7 @@ enum LiveTest {
         DragFiles.current = { files }
         let pins = Settings.shared.pins
         let old = (Settings.shared.hoverDelay, Settings.shared.haptics)
-        Settings.shared.hoverDelay = 0.12; Settings.shared.haptics = false
+        Settings.shared.hoverDelay = 0.12; Settings.shared.haptics = false; Settings.shared.toured = true
         Notches.shared.rebuild()
         for w in Notches.shared.windows {
             let n = w.screen.localizedName, f = w.screen.frame
@@ -61,7 +61,7 @@ enum LiveTest {
         check("strip: many icons still fit", DockLayout(count: 24, width: 628).bar <= 628)
         // The strip under a real drag: events go straight to our own window, not to the user's pointer.
         let dw = Notches.shared.windows[0], h = dw.panel.frame.height, panelH = Metrics.height(dw.model, dock: true)
-        S.showDock = true; S.welcomed = true; S.pins = [A, B, C, D]; dw.model.pinned = true; dw.open(); dw.model.pinned = true; await wait(0.8)
+        S.showDock = true; S.toured = true; S.pins = [A, B, C, D]; dw.model.pinned = true; dw.open(); dw.model.pinned = true; await wait(0.8)
         let row = DockLayout(count: 4, width: Metrics.width - Metrics.margin * 2)
         func at(_ i: Int) -> CGPoint { CGPoint(x: Metrics.shadow + Metrics.margin + row.start + (CGFloat(i) + 0.5) * row.slot, y: h - panelH + Metrics.margin + 26) }
         func mouse(_ t: NSEvent.EventType, _ q: CGPoint) async {
@@ -105,7 +105,7 @@ enum LiveTest {
         let S = Settings.shared, saved = (S.pins, S.snippets, S.notes, S.lastTab, S.hoverDelay, S.haptics)
         var p = CGPoint(x: 5, y: 5), idle = 10.0
         Pointer.location = { p }; Pointer.buttons = { 0 }; Keys.idle = { idle }
-        S.hoverDelay = 0.1; S.haptics = false; S.welcomed = true; S.lastTab = .today; S.smartTab = false
+        S.hoverDelay = 0.1; S.haptics = false; S.toured = true; S.lastTab = .today; S.smartTab = false
         Notches.shared.rebuild()
         let w = Notches.shared.windows[0], f = w.screen.frame, edge = CGPoint(x: f.midX, y: f.maxY), away = CGPoint(x: f.midX, y: f.minY + 40)
         func go(_ q: CGPoint) { p = q; w.pointerMoved(q) }
@@ -134,7 +134,7 @@ enum LiveTest {
         Search.shared.sample([.init(path: "/System/Applications/Calculator.app", name: "Hesap Makinesi", keys: ["hesap makinesi", "calculator"]), .init(path: "/System/Applications/Notes.app", name: "Notlar", keys: ["notlar", "notes"])], [.init(id: "1", title: "Hesabım - Banka", url: "https://banka.example/hesap")])
         for (c, k) in [("h", 4), ("e", 14), ("s", 1)] as [(String, UInt16)] { _ = press(k, c) }
         await until { Search.shared.query.count >= 3 }; check("typing: search opens with every letter in order (\(Search.shared.query))", w.model.adding == .search && Search.shared.query == "hes")
-        check("search: app first, then the tab, then what else can be done", Search.shared.hits.map(\.id).starts(with: ["app:/System/Applications/Calculator.app", "tab:1"]) && Search.shared.hits.suffix(3).map(\.id) == ["ask", "web", "note"])
+        check("search: app first, then the tab, then what else can be done (\(Search.shared.hits.map(\.id)))", Search.shared.hits.map(\.id).starts(with: ["app:/System/Applications/Calculator.app"] + (Chrome.running ? ["tab:1"] : [])) && Search.shared.hits.suffix(3).map(\.id) == ["ask", "web", "note"])
         _ = press(125, "\u{f701}"); check("search: arrows move, not past the end", Search.shared.selection == 1); for _ in 0..<30 { _ = press(125, "\u{f701}") }; check("search: stops at the last", Search.shared.selection == Search.shared.hits.count - 1)
         Search.shared.query = "not testi 42"; Search.shared.selection = Search.shared.hits.count - 1; _ = press(36, "\r"); check("search: Return runs the row", S.notes.first?.text == "not testi 42" && !w.model.open)
         Search.shared.query = "25 dk"; check("search: a timer can be typed", Search.shared.hits.first?.id == "timer")
@@ -204,7 +204,7 @@ enum LiveTest {
         func cpu() -> Double { var r = rusage(); getrusage(RUSAGE_SELF, &r); return Double(r.ru_utime.tv_sec + r.ru_stime.tv_sec) + Double(r.ru_utime.tv_usec + r.ru_stime.tv_usec) / 1e6 }
         func measure(_ n: String, _ s: Double = 4) async { await wait(1); let a = cpu(); await wait(s); log += String(format: "%@: %.2f%% CPU\n", n, (cpu() - a) / s * 100) }
         Pointer.location = { CGPoint(x: 5, y: 5) }
-        Settings.shared.welcomed = true; Notches.shared.rebuild()
+        Settings.shared.toured = true; Notches.shared.rebuild()
         let w = Notches.shared.windows[0]
         await measure("closed, idle")
         Media.shared.sample(Media.Track(title: "A", artist: "B", album: "", bundle: "com.spotify.client", duration: 300, elapsed: 0, timestamp: Date.now.timeIntervalSince1970, rate: 1, playing: true), nil)

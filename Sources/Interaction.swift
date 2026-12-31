@@ -1,14 +1,95 @@
 import AppKit
 import SwiftUI
 
+/// Small taps under the finger on a Force Touch trackpad. One place, so the setting covers them all.
+enum Haptic {
+    /// Something arrived in its place: a tab, a slot, a switch.
+    static func tap() { play(.alignment) }
+    /// Something reached an end or changed state: a slider at its limit, an icon about to be removed.
+    static func step() { play(.levelChange) }
+    private static func play(_ p: NSHapticFeedbackManager.FeedbackPattern) {
+        guard Settings.shared.haptics else { return }
+        NSHapticFeedbackManager.defaultPerformer.perform(p, performanceTime: .now)
+    }
+}
+
 /// The one permission several features share. Asked for only when one of them is used.
 enum Access {
     static var trusted: () -> Bool = { AXIsProcessTrusted() }
     static func ask(_ what: String) {
-        AXIsProcessTrustedWithOptions([kAXTrustedCheckOptionPrompt.takeUnretainedValue() as String: true] as CFDictionary)
+        Permission.shared.request()
         Activities.shared.show(.message(icon: "hand.raised.fill", text: "\(what) için Erişilebilirlik izni ver"), for: 5)
     }
     static func openSettings() { NSWorkspace.shared.open(URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility")!) }
+}
+
+/// Follows the Accessibility permission while the app runs.
+///
+/// macOS ties the permission to one exact build of an app that has no Apple signature. After an
+/// update the old switch still looks on in System Settings, but it belongs to the old build. So
+/// asking always removes the old entry first; the new switch then belongs to this build.
+final class Permission: ObservableObject {
+    static let shared = Permission()
+    @Published private(set) var granted = Access.trusted()
+    @Published private(set) var waiting = false // asked, not answered yet
+    /// It worked before this version, and does not any more.
+    @Published private(set) var lost = false
+    private var timer: Timer?
+    private let d = UserDefaults.standard
+
+    func start() {
+        DistributedNotificationCenter.default().addObserver(forName: .init("com.apple.accessibility.api"), object: nil, queue: .main) { [weak self] _ in
+            // The list is written a moment after the notice.
+            for s in [0.3, 1.5] { DispatchQueue.main.asyncAfter(deadline: .now() + s) { self?.check() } }
+        }
+        granted = Access.trusted()
+        if granted { d.set(true, forKey: "hadAccess") } else { lost = d.bool(forKey: "hadAccess") }
+    }
+    func check() {
+        let now = Access.trusted()
+        guard now != granted else { return }
+        granted = now
+        if now {
+            d.set(true, forKey: "hadAccess")
+            let asked = waiting
+            lost = false; stop()
+            if asked, !Settings.shared.toured { Notches.shared.openHere() } // back to the tour
+            else if asked { Activities.shared.show(.message(icon: "checkmark.circle.fill", text: "İzin tamam, hepsi hazır"), for: 2.5) }
+        }
+        Snapper.shared.update()
+    }
+    /// `open` also shows the page in System Settings, for buttons that say so.
+    func request(open: Bool = false) {
+        check()
+        guard !granted else { return }
+        // Already asked: removing the entry again could undo the switch the user is on.
+        guard !waiting else { if open { Access.openSettings() }; return }
+        waiting = true
+        timer?.invalidate()
+        var left = 300
+        timer = Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { [weak self] _ in left -= 1; self?.check(); if left == 0 { self?.stop() } }
+        DispatchQueue.global(qos: .userInitiated).async {
+            Self.forget()
+            DispatchQueue.main.async {
+                AXIsProcessTrustedWithOptions([kAXTrustedCheckOptionPrompt.takeUnretainedValue() as String: true] as CFDictionary)
+                if open { DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) { Access.openSettings() } }
+            }
+        }
+    }
+    private func stop() { timer?.invalidate(); timer = nil; waiting = false }
+
+    /// Removes this app's own entry from the Accessibility list, and nothing else.
+    static func forget() {
+        guard let id = Bundle.main.bundleIdentifier else { return }
+        let p = Process()
+        p.executableURL = URL(fileURLWithPath: "/usr/bin/tccutil")
+        p.arguments = ["reset", "Accessibility", id]
+        p.standardOutput = FileHandle.nullDevice; p.standardError = FileHandle.nullDevice
+        if (try? p.run()) != nil { p.waitUntilExit() }
+    }
+    #if DEV
+    func sample(granted g: Bool, waiting w: Bool = false, lost l: Bool = false) { granted = g; waiting = w; lost = l }
+    #endif
 }
 
 /// Keys sent to the front app. The held shortcut keys must not leak into them.

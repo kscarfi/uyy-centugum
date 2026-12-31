@@ -30,7 +30,7 @@ jobs:
           TZ: Europe/Istanbul # testler saatleri İstanbul'a göre bekliyor
         run: |
           codesign --verify --deep --strict "build/Uyy Çentuğum!.app"
-          "build/Uyy Çentuğum!.app/Contents/MacOS/Centik" --selftest
+          CENTIK_DMG="$PWD/build/Uyy Çentuğum!.dmg" "build/Uyy Çentuğum!.app/Contents/MacOS/Centik" --selftest
 
       - name: Yeni sürümse yayınla
         env:

@@ -112,7 +112,7 @@ struct SelectionPane: View {
                 }
             }
             HStack(spacing: 8) {
-                Field(label: "Ya da ne yapılacağını yaz", text: $own, icon: "sparkle").focused($typing).onSubmit(send)
+                Field(label: "Ya da ne yapılacağını yaz", text: $own, icon: Brand.claude.rawValue).focused($typing).onSubmit(send)
                 Button("Gönder", action: send).buttonStyle(PillButton(prominent: true)).disabled(own.trimmingCharacters(in: .whitespaces).isEmpty)
             }
             Spacer(minLength: 0)

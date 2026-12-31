@@ -32,6 +32,36 @@ final class Clipboard: ObservableObject {
     static let shared = Clipboard()
     @Published private(set) var items: [Clip] = []
     @Published var query = "" { didSet { if selection != nil || !query.isEmpty { selection = 0 } } }
+    /// What the history is narrowed to, like the tokens in Finder's search field.
+    enum Filter: Hashable {
+        case kind(Clip.Kind), app(String)
+        var title: String {
+            switch self {
+            case .kind(let k): switch k { case .text: "Metinler"; case .link: "Bağlantılar"; case .color: "Renkler"; case .image: "Görseller"; case .files: "Dosyalar" }
+            case .app(let id): NSWorkspace.shared.urlForApplication(withBundleIdentifier: id).map { Dock.fileName($0.path) } ?? id
+            }
+        }
+        var icon: String {
+            switch self {
+            case .kind(let k): switch k { case .text: "text.alignleft"; case .link: "link"; case .color: "paintpalette"; case .image: "photo"; case .files: "doc" }
+            case .app: "app"
+            }
+        }
+        /// Copied pictures and picture files are the same thing to the user.
+        func takes(_ c: Clip) -> Bool {
+            switch self {
+            case .kind(.image): c.kind == .image || c.kind == .files && c.paths.contains { ["png", "jpg", "jpeg", "gif", "heic", "webp", "tiff"].contains(($0 as NSString).pathExtension.lowercased()) }
+            case .kind(let k): c.kind == k
+            case .app(let id): c.source == id
+            }
+        }
+    }
+    @Published var filter: Filter? { didSet { if filter != oldValue { if selection != nil { selection = 0 } } } }
+    /// Apps something was copied from, the busiest first.
+    var sources: [String] {
+        let n = Dictionary(grouping: items.compactMap(\.source), by: { $0 }).mapValues(\.count)
+        return n.keys.sorted { (n[$0]!, $1) > (n[$1]!, $0) }.prefix(8).map { $0 }
+    }
     @Published var selection: Int?       // card picked with the arrow keys
     @Published var focus = 0             // goes up when the user starts typing
     @Published var submit = 0            // goes up when Return is pressed
@@ -59,6 +89,7 @@ final class Clipboard: ObservableObject {
 
     var filtered: [Clip] {
         let q = query.trimmingCharacters(in: .whitespaces)
+        let items = filter.map { f in self.items.filter(f.takes) } ?? self.items
         let hits = q.isEmpty ? items : items.filter { $0.label.localizedStandardContains(q) || $0.paths.contains { $0.localizedStandardContains(q) } }
         return hits.filter(\.pinned) + hits.filter { !$0.pinned }
     }

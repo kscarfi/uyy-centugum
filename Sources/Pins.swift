@@ -275,7 +275,7 @@ final class DragGhost {
 
     func move(_ p: Pin, removing: Bool) {
         if state.pin != p { state.pin = p; state.gone = false }
-        if state.removing != removing { state.removing = removing; if removing { NSHapticFeedbackManager.defaultPerformer.perform(.levelChange, performanceTime: .now) } }
+        if state.removing != removing { state.removing = removing; if removing { Haptic.step() } }
         let m = Pointer.location()
         window.setFrameOrigin(CGPoint(x: m.x - size.width / 2, y: m.y - 30))
         if !window.isVisible { window.orderFrontRegardless() }

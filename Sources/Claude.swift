@@ -132,11 +132,41 @@ final class Claude: ObservableObject {
                 case false?: state = .signedOut; limits = []
                 case nil: state = .failed("Claude komutu yanıt vermedi.")
                 default:
-                    if !found.isEmpty { limits = found; updated = .now; state = .ready }
+                    if !found.isEmpty { limits = found; updated = .now; state = .ready; tellLimits() }
                     else if text.contains("subscription") || limits.isEmpty { state = limits.isEmpty ? .noLimits : .ready }
                 }
             }
         }
+    }
+
+    // MARK: Limit news
+
+    /// Says once that a limit is nearly used up, once that it is full, and once that it is back.
+    static func news(_ now: [Limit], told: Set<String>) -> (say: [String], told: Set<String>) {
+        var told = told, say: [String] = []
+        for l in now {
+            let full = l.raw + "#dolu"
+            if l.percent >= 100 {
+                if told.insert(full).inserted { say.append("\(l.name) doldu" + (l.resets.map { ", \($0.formatted(.dateTime.hour().minute())) yenilenir" } ?? "")) }
+                told.insert(l.raw)
+            } else if l.percent >= 80 {
+                told.remove(full)
+                if told.insert(l.raw).inserted { say.append("\(l.name) %\(l.percent) doldu") }
+            } else if told.remove(l.raw) != nil { told.remove(full); say.append("\(l.name) yenilendi") }
+        }
+        return (say, told)
+    }
+    private var recheck: Timer?
+    private func tellLimits() {
+        let d = UserDefaults.standard
+        let r = Self.news(limits, told: Set(d.stringArray(forKey: "limitsTold") ?? []))
+        d.set(Array(r.told), forKey: "limitsTold")
+        if Settings.shared.limitAlerts, !r.say.isEmpty { Activities.shared.show(.message(icon: Brand.claude.rawValue, text: r.say.joined(separator: " · ")), for: 6, tab: .claude) }
+        // Looks again just after a reset that matters, instead of up to a quarter of an hour later.
+        recheck?.invalidate()
+        guard let next = limits.filter({ r.told.contains($0.raw) }).compactMap(\.resets).filter({ $0 > .now }).min() else { return }
+        recheck = Timer.scheduledTimer(withTimeInterval: next.timeIntervalSinceNow + 45, repeats: false) { [weak self] _ in self?.refresh() }
+        recheck?.tolerance = 20
     }
 
     /// Lines look like: "Current session: 22% used · resets Dec 30 at 3pm (Europe/Istanbul)"

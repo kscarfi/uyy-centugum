@@ -9,12 +9,13 @@ enum Activity: Equatable {
     case timerDone
     case level(icon: String, value: Double)
     case shot(NSImage?)
+    case device(Devices.News)
 
     /// Extra height below the notch.
     var drop: CGFloat {
         switch self {
         case .power: 0
-        case .message, .shot: 30
+        case .message, .shot, .device: 30
         case .level: 24
         case .track: 34
         case .timerDone: 44
@@ -28,19 +29,26 @@ final class Activities: ObservableObject {
     /// Where opening the notch should lead while this news is up.
     private(set) var tab: Tab?
     private var end: DispatchWorkItem?
+    /// Devices that came together take turns, and wait for whatever is being shown.
+    private var line: [(Activity, Double)] = []
 
     func show(_ a: Activity, for seconds: Double, tab t: Tab? = nil) {
         var always = a == .timerDone
         if case .level = a { always = true }
         guard Settings.shared.showWings || always else { return }
+        if case .device = a, current != nil { if line.count < 4 { line.append((a, seconds)) }; return }
         if current == .timerDone, a != .timerDone { return }
         end?.cancel()
         current = a; tab = t
-        let item = DispatchWorkItem { [weak self] in self?.current = nil; self?.tab = nil }
+        let item = DispatchWorkItem { [weak self] in self?.next() }
         end = item
         DispatchQueue.main.asyncAfter(deadline: .now() + seconds, execute: item)
     }
-    func clear() { end?.cancel(); current = nil; tab = nil }
+    private func next() {
+        current = nil; tab = nil
+        if !line.isEmpty { let (a, s) = line.removeFirst(); show(a, for: s) }
+    }
+    func clear() { end?.cancel(); current = nil; tab = nil; line = [] }
 }
 
 /// A countdown. One wake-up at the end; the display counts by itself.

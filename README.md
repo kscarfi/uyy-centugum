@@ -8,16 +8,37 @@ Mac'inin çentiğini işe yarar hale getiren bir macOS uygulaması. İmleci çen
 
 | Sekme | Ne yapar? |
 | --- | --- |
-| **Pano** | Kopyaladığın metin ve görselleri saklar. Arama, sabitleme ve geri alma var. |
+| **Pano** | Kopyaladığın metin ve görselleri saklar. Arama, türe ya da uygulamaya göre süzme, sabitleme ve geri alma var. |
 | **Müzik** | Çalan parçayı gösterir ve kontrol eder. |
 | **Kontroller** | Her monitör için ayrı parlaklık, ses, Wi-Fi, Bluetooth, koyu mod, Night Shift, uyanık tutma, mikrofon, ekran görüntüsü ve kilit. |
 | **Claude** | 5 saatlik ve haftalık kullanım limitleri, hızlı soru, yeni Code oturumu, son oturumlara dönüş. |
 | **Bugün** | Takvim, toplantıya katılma ve zamanlayıcı. |
-| **Raf** | Dosyaları geçici olarak bırakabileceğin alan ve AirDrop. |
+| **Raf** | Dosyaları geçici olarak bırakabileceğin alan, son indirilenler ve AirDrop. |
 
 ### Alt şerit
 
 Dock gibi çalışır. Uygulamaları sürükleyip ekle, yerini değiştir, dışarı sürükleyip çıkar. Chrome sekmelerini ve WhatsApp Web sohbetlerini de sabitleyebilirsin.
+
+Birden fazla şerit açabilirsin, örneğin İş ve Kişisel. Şeridin üstünde iki parmakla yana kaydırınca aralarında geçersin.
+
+### Arama
+
+⌃⌥F ile açılır. Uygulama, sekme, pano, not, dosya ve emoji bulur, sık seçtiklerini üste çıkarır.
+
+| Yaz | Sonuç |
+| --- | --- |
+| `1250 * 1,20` | 1.500 |
+| `%18 / 4500` | 810 (4500'ün %18'i) |
+| `5 mil km` | 8,0467 km |
+| `kalp` | ❤️ |
+| `kapat Slack` | Slack'i kapatır |
+| `hepsini kapat` | Açık uygulamaları kapatır. Kaydedilmemiş iş varsa uygulama yine sorar. |
+
+Dosyada ⌘↩ Finder'da gösterir.
+
+### Çentikte haberler
+
+Monitör, fare, klavye, kulaklık ya da disk bağlanınca ve ayrılınca, internet kesilince ve Claude limiti %80'e gelince çentikte kısa bir yazı belirir. Hepsi **Ayarlar > Bildirimler**'den ayrı ayrı kapanır.
 
 ### Çentik üzerinde kaydırma
 
@@ -47,7 +68,9 @@ Dock gibi çalışır. Uygulamaları sürükleyip ekle, yerini değiştir, dış
 
 Uygulama Apple Developer ID ile imzalanmadı. Bu yüzden macOS ilk açılışta engelleyebilir. Kaynağa güveniyorsan **Sistem Ayarları > Gizlilik ve Güvenlik** bölümünden açılmasına izin verebilirsin.
 
-**Güncelleme:** Önce **Ayarlar > Genel > Çentuğum'dan Çık** ile uygulamayı kapat. Sonra yeni sürümü Uygulamalar'a sürükleyip **Değiştir**'i seç. Verilerin korunur.
+**Güncelleme:** 2.3'ten itibaren yeni sürüm çıkınca panelde bir düğme belirir, tıklayınca kurulur. Bunun için uygulama birkaç saatte bir GitHub'a bakar, **Ayarlar > Genel**'den kapatabilirsin.
+
+2.2 veya öncesinden geçerken bir kez elle kurman gerekir: **Ayarlar > Genel > Çentuğum'dan Çık** ile uygulamayı kapat, yeni sürümü Uygulamalar'a sürükleyip **Değiştir**'i seç. Verilerin korunur.
 
 ## Kaynaktan derleme
 
@@ -62,7 +85,8 @@ cd uyy-centugum
 
 ## İzinler ve isteğe bağlı özellikler
 
-- **Erişilebilirlik:** Pencere yerleştirme, sıralı yapıştırma ve seçili metni Claude'a gönderme için gerekir. macOS bu izni her yeni sürümde tekrar isteyebilir.
+- **Erişilebilirlik:** Pencere yerleştirme, sıralı yapıştırma ve seçili metni Claude'a gönderme için gerekir. macOS bu izni her yeni sürümde tekrar isteyebilir. O zaman paneldeki **İzni yenile** düğmesi eski kaydı siler, sen yalnızca yeniden açarsın.
+- **İndirilenler:** Son inen dosyaları Raf'ta göstermek için. İlk kez açtığında sorulur.
 - **Claude limitleri:** Mac'inde Claude Code (`claude` komutu) kurulu olmalı. Claude sekmesinden bir kez giriş yapman gerekir.
 - **Claude Code bildirimleri:** Varsayılan olarak kapalıdır. Yardımcılar'dan açarsan `~/.claude/settings.json` dosyası yedeklenir ve içine üç hook eklenir.
 - **Hover ile sekme geçişi:** Varsayılan olarak açıktır. **Ayarlar > Etkileşim**'den kapatabilirsin.
@@ -70,11 +94,13 @@ cd uyy-centugum
 ## Bilinen sınırlar
 
 - WhatsApp grupları sabitlenemez, yalnızca telefon numarasıyla açılan sohbetler sabitlenebilir.
-- 2.2 ile gelen bazı özellikler günlük kullanımda henüz yeterince denenmedi.
+- 2.3 ile gelen bazı özellikler günlük kullanımda henüz yeterince denenmedi.
 
 ## Sürüm
 
-Güncel sürüm: **2.2**
+Güncel sürüm: **2.3**
+
+Emoji adları [Unicode CLDR](Licenses/unicode-cldr.txt) verisinden gelir.
 
 ---
 
