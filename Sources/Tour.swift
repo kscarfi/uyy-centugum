@@ -87,7 +87,7 @@ struct TourView: View {
     private func fact(_ icon: String, _ t: String, _ d: String) -> some View {
         HStack(spacing: 11) {
             Glyph(icon, size: 17).frame(width: 28)
-            VStack(alignment: .leading, spacing: 2) { Text(t).font(.callout.weight(.semibold)); Text(d).font(.subheadline).foregroundStyle(Theme.secondary).lineLimit(2).fixedSize(horizontal: false, vertical: true) }
+            VStack(alignment: .leading, spacing: 2) { Text(t).font(.callout.weight(.semibold)); Text(d).font(.callout).foregroundStyle(Theme.secondary).lineLimit(2).fixedSize(horizontal: false, vertical: true) }
             Spacer(minLength: 0)
         }
         .padding(.horizontal, 12).frame(maxWidth: .infinity).frame(height: 62)
@@ -165,7 +165,7 @@ private struct Connections: View {
     private func row(_ icon: String, _ tint: Color, _ name: String, _ why: String, done: Bool, busy: Bool = false, button: String, _ run: @escaping () -> Void) -> some View {
         HStack(spacing: 12) {
             Glyph(icon, size: 15).foregroundStyle(.white).frame(width: 30, height: 30).background(RoundedRectangle(cornerRadius: 8, style: .continuous).fill(tint.gradient))
-            VStack(alignment: .leading, spacing: 1) { Text(name).font(.callout.weight(.semibold)); Text(why).font(.subheadline).foregroundStyle(Theme.secondary).lineLimit(1) }
+            VStack(alignment: .leading, spacing: 1) { Text(name).font(.callout.weight(.semibold)); Text(why).font(.callout).foregroundStyle(Theme.secondary).lineLimit(1) }
             Spacer(minLength: 8)
             if done { Image(systemName: "checkmark.circle.fill").font(.system(size: 18)).foregroundStyle(.green).transition(.pop).accessibilityLabel("Bağlı") }
             else { if busy { ProgressView().controlSize(.small) }; Button(button, action: run).buttonStyle(PillButton()) }

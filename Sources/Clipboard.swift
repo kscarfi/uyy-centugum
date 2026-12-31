@@ -195,7 +195,7 @@ final class Clipboard: ObservableObject {
     func ignoreCurrent() { count = pb.changeCount }
 
     /// Hands something to the user's app: pastes it if they chose that, otherwise leaves it copied.
-    func deliver(_ c: Clip, _ model: NotchModel) { copy(c); hand(model) }
+    func deliver(_ c: Clip, _ model: NotchModel, paste: Bool = false) { copy(c); hand(model, paste: paste) }
     func deliver(_ text: String, _ model: NotchModel, paste: Bool = false) { write(text); hand(model, paste: paste) }
     private func hand(_ model: NotchModel, paste: Bool = false) {
         model.adding = nil

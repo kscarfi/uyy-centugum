@@ -11,19 +11,29 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         if let i = CommandLine.arguments.firstIndex(of: "--snapshot") { Snapshot.run(to: CommandLine.arguments[i + 1]); return }
         if CommandLine.arguments.contains("--livetest") { LiveTest.run(); return }
         #endif
+        // The check before a release must not depend on earlier starts.
+        let guardian = LaunchGuard.shared, checking = CommandLine.arguments.contains("--acilis")
+        if !checking { guardian.begin(); guardian.watch() }
         Permission.shared.start()
-        Media.shared.start()
+        if !guardian.safe { Media.shared.start() }
         SystemControls.shared.watchPower()
         Clipboard.shared.start()
         Claude.shared.start()
         Notches.shared.start()
         Agenda.shared.refresh() // only reads what is already allowed; the meeting countdown needs it
-        Shots.shared.update()
-        CodeAlerts.shared.update()
-        Snapper.shared.update()
-        Devices.shared.start()
+        if !guardian.safe {
+            Shots.shared.update()
+            CodeAlerts.shared.update()
+            Snapper.shared.update()
+            Devices.shared.start()
+        }
         Updates.shared.start()
-        if CommandLine.arguments.contains("--acilis") { LaunchCheck.run(); return }
+        MenuIcon.shared.update()
+        if checking { LaunchCheck.run(); return }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 3) {
+            CrashReport.shared.look()
+            if guardian.safe { Activities.shared.show(.message(icon: "shield.lefthalf.filled", text: "Güvenli açılış: bazı özellikler kapalı"), for: 7) }
+        }
         if !Settings.shared.toured {
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) { Notches.shared.openHere() }
         } else if Permission.shared.lost {
@@ -45,7 +55,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         if Notches.shared.current == nil { Notches.shared.openHere() }
     }
 
-    func applicationWillTerminate(_ n: Notification) { Media.shared.stop() }
+    func applicationWillTerminate(_ n: Notification) { LaunchGuard.shared.settled(); Recorder.shared.finishNow(); Media.shared.stop() }
 
     /// Without a menu, ⌘C, ⌘V and ⌘A would not work in text fields.
     private func installEditMenu() {

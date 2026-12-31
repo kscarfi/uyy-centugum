@@ -126,6 +126,24 @@ enum SelfTest {
         let good = "https://github.com/kscarfi/uyy-centugum/releases/download/v2.4/U.dmg"
         check("update: read from the release page", Updates.parse(feed(good, #","digest":"sha256:AB12""#)).map { $0.version == "2.4" && $0.sha256 == "ab12" } == true)
         check("update: nothing without a checksum or from elsewhere", Updates.parse(feed(good, "")) == nil && Updates.parse(feed("https://example.com/U.dmg", #","digest":"sha256:ab""#)) == nil && Updates.parse(Data("x".utf8)) == nil)
+        check("update: asked again after a day, three times at most", UpdateAsk.due(times: 0, last: nil, now: now) && !UpdateAsk.due(times: 1, last: now - 3600, now: now) && UpdateAsk.due(times: 1, last: now - 90000, now: now) && !UpdateAsk.due(times: 3, last: now - 900000, now: now))
+        // Starting safely
+        let mark = FileManager.default.temporaryDirectory.appendingPathComponent("centik-acilis-\(UUID().uuidString)")
+        func start() -> Bool { let g = LaunchGuard(file: mark); g.begin(); return g.safe }
+        let tries = [start(), start(), start()]
+        LaunchGuard(file: mark).settled()
+        check("safe start: only after two starts in a row that did not last", tries == [false, false, true] && !start())
+        try? FileManager.default.removeItem(at: mark)
+        let ips = #"{"app_version":"2.5","os_version":"macOS 26.6.2","timestamp":"t","bundleID":"x"}"# + "\n" + #"{"exception":{"type":"EXC_BAD_ACCESS"},"faultingThread":0,"usedImages":[{"name":"QuartzCore"}],"threads":[{"queue":"main","frames":[{"imageIndex":0,"symbol":"draw"},{"imageIndex":9,"imageOffset":5}]}],"userName":"gizli"}"#
+        let rep = CrashReport.short(ips) ?? ""
+        check("crash report: short, readable, nothing personal", rep.contains("QuartzCore  draw") && rep.contains("?  +5") && rep.contains("EXC_BAD_ACCESS") && !rep.contains("gizli") && CrashReport.short("x") == nil)
+        // Batteries
+        let bt = Data(#"{"SPBluetoothDataType":[{"device_connected":[{"MX Master 3S":{"device_batteryLevelMain":"84%","device_minorType":"Mouse"}},{"AirPods Pro":{"device_batteryLevelLeft":"60 %","device_batteryLevelRight":"40 %","device_batteryLevelCase":"5 %","device_minorType":"Headphones"}},{"Hoparlör":{"device_minorType":"Speaker"}}],"device_not_connected":[{"Eski":{"device_batteryLevelMain":"9%"}}]}]}"#.utf8)
+        check("batteries: connected ones that tell, the emptier earbud", Batteries.parse(bt) == [.init(name: "AirPods Pro", icon: "airpodspro", level: 40), .init(name: "MX Master 3S", icon: "computermouse.fill", level: 84)] && Batteries.parse(Data()).isEmpty)
+        // Changing text
+        check("text: Turkish letters", TextChange.upper.apply("ığdır ilçesi") == "IĞDIR İLÇESİ" && TextChange.lower.apply("IĞDIR İLİ") == "ığdır ili")
+        check("text: spaces and lines", TextChange.trim.apply("  a   b \n\n\n\n c\t") == "a b\n\nc" && TextChange.line.apply("a\n\n  b c\n") == "a b c" && TextChange.plain.apply(" x ") == " x ")
+        check("recording: file name", Recorder.name(cal.date(from: DateComponents(timeZone: .current, year: 2026, month: 12, day: 31, hour: 9, minute: 5, second: 7))!) == "Ekran Kaydı 2026-12-31 09.05.07.mov")
         if let dmg = ProcessInfo.processInfo.environment["CENTIK_DMG"] { replaceTest(URL(fileURLWithPath: dmg), check) }
         return failed
     }
@@ -140,8 +158,16 @@ enum SelfTest {
         try? Data("x".utf8).write(to: extra)
         check("update: a damaged download is refused", Updates.replace(app, from: dmg, expecting: Updates.version, sha256: String(repeating: "0", count: 64)) == .damaged && fm.fileExists(atPath: extra.path))
         check("update: another version is refused", Updates.replace(app, from: dmg, expecting: "9.9", sha256: sha) == .damaged && fm.fileExists(atPath: extra.path))
-        let r = Updates.replace(app, from: dmg, expecting: Updates.version, sha256: sha)
+        let kept = dir.appendingPathComponent("Onceki")
+        let r = Updates.replace(app, from: dmg, expecting: Updates.version, sha256: sha, keepIn: kept)
         check("update: the new app takes the old one's place (\(String(describing: r)))", r == nil && !fm.fileExists(atPath: extra.path) && Bundle(url: app)?.bundleIdentifier == Bundle.main.bundleIdentifier)
+        // The copy with the extra file fails its signature check, so a clean one stands in for it.
+        check("back: the old version is kept (\(Updates.previous(in: kept)?.version ?? "-"))", Updates.previous(in: kept)?.version == Updates.version)
+        check("back: a damaged copy is refused", Updates.restore(app, from: kept) == .damaged)
+        _ = Updates.replace(app, from: dmg, expecting: Updates.version, sha256: sha, keepIn: kept)
+        try? Data("x".utf8).write(to: extra)
+        let b = Updates.restore(app, from: kept)
+        check("back: the old version returns (\(String(describing: b)))", b == nil && !fm.fileExists(atPath: extra.path) && Updates.previous(in: kept) != nil)
     }
 }
 

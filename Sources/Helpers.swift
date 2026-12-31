@@ -106,6 +106,8 @@ final class Shots {
             add(URL(fileURLWithPath: p))
         }
     }
+    /// Our own recording is announced by itself.
+    func know(_ path: String) { seen.insert(path) }
     func add(_ u: URL) {
         guard Settings.shared.visibleTabs.contains(.shelf), FileManager.default.fileExists(atPath: u.path) else { return }
         Shelf.shared.addShot(u) { Activities.shared.show(.shot($0), for: 6, tab: .shelf) }

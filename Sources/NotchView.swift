@@ -1,7 +1,7 @@
 import SwiftUI
 
 enum Theme {
-    static let secondary = Color.white.opacity(0.62)
+    static let secondary = Color.white.opacity(0.74)
     static let card = Color.white.opacity(0.10)
     static let cardHover = Color.white.opacity(0.16)
     static let radius: CGFloat = 16 // concentric: panel corner minus margin
@@ -91,10 +91,12 @@ struct NotchView: View {
     @ObservedObject private var countdown = Countdown.shared
     @ObservedObject private var meetings = Meetings.shared
     @ObservedObject private var queue = PasteQueue.shared
+    @ObservedObject private var recorder = Recorder.shared
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private var live: Closed.Kind? {
         if let a = news.current { return .news(a) }
+        if let s = recorder.since { return .recording(s) }
         if queue.active { return .queue(queue.items.count) }
         guard settings.showWings else { return nil }
         if let p = meetings.phase { return .meeting(p) }
@@ -174,11 +176,11 @@ private struct RoomForShadow: Shape {
 
 private struct Closed: View {
     enum Kind: Equatable {
-        case music, timer, news(Activity), meeting(Meetings.Phase), queue(Int)
+        case music, timer, news(Activity), meeting(Meetings.Phase), queue(Int), recording(Date)
         var wing: CGFloat {
             switch self {
             case .music: 38
-            case .timer, .meeting: 72
+            case .timer, .meeting, .recording: 72
             case .queue: 38
             case .news(.power), .news(.level): 66
             case .news: 38
@@ -205,6 +207,7 @@ private struct Closed: View {
         case .meeting(.call): Image(systemName: system.micMuted == true ? "mic.slash.fill" : "mic.fill").font(.system(size: 13, weight: .semibold)).foregroundStyle(system.micMuted == true ? Theme.danger : .green)
                 .contentTransition(.symbolEffect(.replace)).accessibilityLabel(system.micMuted == true ? "Mikrofon kapalı" : "Mikrofon açık")
         case .queue: Image(systemName: "list.number").font(.system(size: 13, weight: .semibold)).foregroundStyle(.yellow).accessibilityLabel("Sıralı yapıştırma")
+        case .recording: Circle().fill(.red).frame(width: 10, height: 10).accessibilityLabel("Ekran kaydediliyor")
         case .news(.level(let icon, let v)): Image(systemName: icon, variableValue: v).font(.system(size: 13, weight: .semibold))
         case .news(.shot(let i)):
             if let i { Image(nsImage: i).resizable().aspectRatio(contentMode: .fill).frame(width: 26, height: 20).clipShape(RoundedRectangle(cornerRadius: 4, style: .continuous)) } else { Image(systemName: "photo") }
@@ -229,6 +232,7 @@ private struct Closed: View {
                 .font(.system(size: 13, weight: .semibold, design: .rounded)).monospacedDigit().frame(width: 60, alignment: .trailing).multilineTextAlignment(.trailing)
         case .meeting(.call(let i)):
             Text(timerInterval: Date.now...max(i.end, .now), countsDown: true).font(.system(size: 13, weight: .medium, design: .rounded)).monospacedDigit().foregroundStyle(Theme.secondary).frame(width: 60, alignment: .trailing).multilineTextAlignment(.trailing)
+        case .recording(let s): Text(timerInterval: s...Date.distantFuture, countsDown: false).font(.system(size: 13, weight: .semibold, design: .rounded)).monospacedDigit().foregroundStyle(.red).frame(width: 60, alignment: .trailing).multilineTextAlignment(.trailing)
         case .queue(let n): Text("\(n)").font(.system(size: 13, weight: .bold, design: .rounded)).monospacedDigit().foregroundStyle(.yellow).contentTransition(.numericText())
         case .news(.level(_, let v)): Text("%\(Int((v * 100).rounded()))").font(.system(size: 13, weight: .semibold, design: .rounded)).monospacedDigit().contentTransition(.numericText())
         case .news(.device(let n)):
@@ -282,12 +286,48 @@ private struct Peek: View {
     @ObservedObject private var media = Media.shared
     @ObservedObject private var meetings = Meetings.shared
     @ObservedObject private var system = SystemControls.shared
+    @ObservedObject private var ask = UpdateAsk.shared
+    @ObservedObject private var updates = Updates.shared
+    @ObservedObject private var recorder = Recorder.shared
     var body: some View {
         HStack(spacing: 12) {
-            if let p = meetings.phase { meeting(p) } else if let t = media.track { song(t) }
+            if let r = ask.shown { update(r) } else if let s = recorder.since { recording(s) } else if let p = meetings.phase { meeting(p) } else if let t = media.track { song(t) }
         }
         .padding(.horizontal, 16).frame(height: Metrics.peek.height)
         .background(Color.black.opacity(0.001).onTapGesture { model.expand() })
+    }
+    /// "Do you want to update?", then the progress in the same place.
+    @ViewBuilder private func update(_ r: Updates.Release) -> some View {
+        Image(nsImage: NSApp.applicationIconImage).resizable().frame(width: 46, height: 46).accessibilityHidden(true)
+        VStack(alignment: .leading, spacing: 2) {
+            Text("\(r.version) sürümü hazır").font(.body.weight(.semibold)).lineLimit(1)
+            Group {
+                switch updates.state {
+                case .downloading(_, let p): Text("İndiriliyor, %\(Int(p * 100))").monospacedDigit()
+                case .installing: Text("Kuruluyor, Çentuğum yeniden açılacak")
+                case .failed(let why): Text(why)
+                default: Text("Şimdi güncellemek ister misin?")
+                }
+            }
+            .font(.callout).foregroundStyle(Theme.secondary).lineLimit(2)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        switch updates.state {
+        case .downloading, .installing: ProgressView().controlSize(.small)
+        case .failed: Button("Kapat") { model.close() }.buttonStyle(PillButton())
+        default:
+            Button("Sonra") { model.close() }.buttonStyle(PillButton())
+            Button("Güncelle") { updates.install() }.buttonStyle(PillButton(prominent: true))
+        }
+    }
+    @ViewBuilder private func recording(_ s: Date) -> some View {
+        Circle().fill(.red).frame(width: 14, height: 14).padding(.leading, 4).accessibilityHidden(true)
+        VStack(alignment: .leading, spacing: 2) {
+            Text("Ekran kaydediliyor").font(.body.weight(.semibold))
+            Text(timerInterval: s...Date.distantFuture, countsDown: false).font(.callout).monospacedDigit().foregroundStyle(Theme.secondary)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        Button("Kaydı Bitir") { recorder.stop(); model.close() }.buttonStyle(PillButton(prominent: true))
     }
     private func words(_ a: String, _ b: String) -> some View {
         Button { model.expand() } label: {
@@ -300,6 +340,7 @@ private struct Peek: View {
         let i = p.item, call = { if case .call = p { true } else { false } }()
         Capsule().fill(i.color).frame(width: 4, height: 38)
         words(i.title, "\(i.start.formatted(date: .omitted, time: .shortened)) - \(i.end.formatted(date: .omitted, time: .shortened))")
+        if !call { IconButton(icon: "web.camera", label: "Aynaya bak", active: true, size: 34, glyph: 14) { model.expand(); model.adding = .mirror } }
         if let m = system.micMuted { IconButton(icon: m ? "mic.slash.fill" : "mic.fill", label: m ? "Mikrofonu aç" : "Mikrofonu kapat", active: true, size: 34, glyph: 14) { system.toggleMic() } }
         if let u = i.join, !call { Button("Katıl") { NSWorkspace.shared.open(u); model.close() }.buttonStyle(PillButton(prominent: true)) }
     }
@@ -408,9 +449,14 @@ private struct Panel: View {
         VStack(spacing: 0) {
             Header(model: model).padding(.horizontal, 6).frame(height: Metrics.header(model))
             if settings.toured {
-                TabBar(model: model, selected: model.adding == nil ? tab : nil, highlight: targeted && DragFiles.forShelf ? .shelf : nil).frame(height: Metrics.tabs).padding(.top, 6)
+                HStack(spacing: 6) {
+                    TabBar(model: model, selected: model.adding == nil ? tab : nil, highlight: targeted && DragFiles.forShelf ? .shelf : nil)
+                    Tools(model: model)
+                }
+                .frame(height: Metrics.tabs).padding(.top, 6)
                 ZStack {
-                    if let adding = model.adding { screen(adding).id(adding).transition(reduceMotion ? .opacity : .slide(1)) }
+                    if model.receiving, DragFiles.forShelf { DropTargets(model: model).transition(.opacity) }
+                    else if let adding = model.adding { screen(adding).id(adding).transition(reduceMotion ? .opacity : .slide(1)) }
                     else { page.id(tab).transition(reduceMotion ? .opacity : .slide(settings.direction)) }
                 }
                 .frame(maxWidth: .infinity)
@@ -418,6 +464,7 @@ private struct Panel: View {
                 .padding(.top, 12)
                 .animation(reduceMotion ? Motion.calm : Motion.tab, value: tab)
                 .animation(reduceMotion ? Motion.calm : Motion.tab, value: model.adding)
+                .animation(Motion.quick, value: model.receiving)
                 .overlay(alignment: .bottom) {
                     if case .level(let icon, let v)? = news.current {
                         HStack(spacing: 10) { Image(systemName: icon, variableValue: v).frame(width: 20); LevelBar(value: v).frame(width: 170, height: 5); Text("%\(Int((v * 100).rounded()))").monospacedDigit().frame(width: 42, alignment: .trailing) }
@@ -445,7 +492,7 @@ private struct Panel: View {
             }
         }
         .padding(.horizontal, Metrics.margin)
-        .onDrop(of: [.fileURL, .url], isTargeted: $targeted) { _ in DragFiles.drop(at: nil) }
+        .onDrop(of: [.fileURL, .url], isTargeted: $targeted) { _ in model.receiving = false; return DragFiles.drop(at: nil) }
     }
 
     @ViewBuilder private func screen(_ k: AddKind) -> some View {
@@ -455,6 +502,7 @@ private struct Panel: View {
         case .snippet(let id): SnippetPane(id: id, model: model)
         case .space(let id): SpacePane(id: id, model: model)
         case .selection: SelectionPane(model: model)
+        case .mirror: MirrorPane(model: model)
         default: AddPane(kind: k, model: model)
         }
     }
@@ -488,6 +536,8 @@ private struct Header: View {
     @ObservedObject private var agenda = Agenda.shared
     @ObservedObject private var updates = Updates.shared
     @ObservedObject private var permission = Permission.shared
+    @ObservedObject private var guardian = LaunchGuard.shared
+    @ObservedObject private var crash = CrashReport.shared
 
     var body: some View {
         HStack(spacing: 10) {
@@ -508,15 +558,13 @@ private struct Header: View {
             if settings.toured { notice }
             if let l = claude.worst, l.percent >= 80, Settings.shared.lastTab != .claude {
                 Button { Settings.shared.lastTab = .claude } label: {
-                    HStack(spacing: 5) { Circle().fill(l.percent >= 90 ? Theme.danger : Theme.warn).frame(width: 7, height: 7); Text("\(l.name) %\(l.percent)") }
-                        .foregroundStyle(l.percent >= 100 ? Theme.danger : Theme.secondary).frame(maxHeight: .infinity).contentShape(Rectangle())
+                    // Loud until the user has seen it once, then only a quiet reminder.
+                    HStack(spacing: 5) { Circle().fill(claude.known.contains(Claude.key(l)) ? Theme.secondary : l.percent >= 90 ? Theme.danger : Theme.warn).frame(width: 6, height: 6); Text("\(l.name) %\(l.percent)") }
+                        .foregroundStyle(Theme.secondary).frame(maxHeight: .infinity).contentShape(Rectangle())
                 }
                 .buttonStyle(.press).help("Claude kullanım limiti. Ayrıntıyı aç")
             }
-            IconButton(icon: "magnifyingglass", label: "Ara (⌃⌥F)", active: model.adding == .search) { model.adding = model.adding == .search ? nil : .search }
-            IconButton(icon: "square.and.pencil", label: "Hızlı not (⌃⌥K)", active: model.adding == .note) { model.adding = model.adding == .note ? nil : .note }
-            IconButton(icon: model.pinned ? "pin.fill" : "pin", label: model.pinned ? "Sabitlemeyi kaldır" : "Açık tut", active: model.pinned) { model.pinned.toggle() }
-            IconButton(icon: "gearshape", label: "Ayarlar") { model.close(); SettingsWindow.show() }
+            if !settings.toured { IconButton(icon: "gearshape", label: "Ayarlar") { model.close(); SettingsWindow.show() } }
         }
         .font(.callout.weight(.medium))
         .monospacedDigit()
@@ -524,7 +572,15 @@ private struct Header: View {
 
     /// At most one thing that wants a click: the permission first, because things do not work without it.
     @ViewBuilder private var notice: some View {
-        if permission.lost && !permission.waiting {
+        if guardian.safe {
+            chip("shield.lefthalf.filled", "Güvenli açılış", Theme.warn) { model.close(); SettingsWindow.show(.general) }
+                .help("Çentuğum iki kez üst üste açılamadı. Bazı özellikler kapalı, ayrıntı Ayarlar'da")
+        } else if crash.file != nil {
+            HStack(spacing: 2) {
+                chip("exclamationmark.bubble.fill", "Çökme raporunu kopyala", Theme.warn) { crash.copy() }.help("Çentuğum beklenmedik şekilde kapanmıştı. Raporu geliştiriciye gönderebilirsin")
+                IconButton(icon: "xmark", label: "Raporu yok say", size: 22, glyph: 9) { crash.dismiss() }
+            }
+        } else if permission.lost && !permission.waiting {
             chip("hand.raised.fill", "İzni yenile", Theme.warn) { model.close(); permission.request(open: true) }
                 .help("macOS, güncellemeden sonra Erişilebilirlik iznini yeniden istiyor")
         } else {
@@ -543,6 +599,19 @@ private struct Header: View {
                 .padding(.horizontal, 9).frame(height: 22).background(Capsule().fill(Theme.card)).contentShape(Capsule())
         }
         .buttonStyle(.press)
+    }
+}
+
+/// What works in every tab, next to the tabs.
+private struct Tools: View {
+    @ObservedObject var model: NotchModel
+    var body: some View {
+        HStack(spacing: 0) {
+            IconButton(icon: "magnifyingglass", label: "Ara (⌃⌥F)", active: model.adding == .search, size: 27) { model.adding = model.adding == .search ? nil : .search }
+            IconButton(icon: "square.and.pencil", label: "Hızlı not (⌃⌥K)", active: model.adding == .note, size: 27) { model.adding = model.adding == .note ? nil : .note }
+            IconButton(icon: model.pinned ? "pin.fill" : "pin", label: model.pinned ? "Sabitlemeyi kaldır" : "Açık tut", active: model.pinned, size: 27) { model.pinned.toggle() }
+            IconButton(icon: "gearshape", label: "Ayarlar (⌘,)", size: 27) { model.close(); SettingsWindow.show() }
+        }
     }
 }
 
@@ -565,7 +634,7 @@ private struct TabBar: View {
                         .symbolVariant(t == selected ? .fill : .none)
                         .symbolEffect(.bounce.up, options: .speed(1.4), value: reduceMotion ? false : t == selected)
                         .font(.callout.weight(t == selected ? .semibold : .medium))
-                        .lineLimit(1)
+                        .lineLimit(1).minimumScaleFactor(0.85)
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
                         .foregroundStyle(t == selected ? .white : Theme.secondary)
                         .background {

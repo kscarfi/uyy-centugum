@@ -6,9 +6,9 @@ struct TodayTab: View {
     let model: NotchModel
     @ObservedObject private var agenda = Agenda.shared
     var body: some View {
-        HStack(spacing: 10) {
+        VStack(spacing: 10) {
             Module(padding: 14) { calendar }
-            TimerCard().frame(width: 236)
+            TimerCard().frame(height: 44)
         }
     }
 
@@ -60,7 +60,7 @@ struct TodayTab: View {
                 VStack(alignment: .leading, spacing: 1) {
                     Text(item.title).font(.body.weight(.medium)).lineLimit(1)
                     Text(when)
-                        .font(.subheadline).monospacedDigit().foregroundStyle(Theme.secondary)
+                        .font(.callout).monospacedDigit().foregroundStyle(Theme.secondary)
                 }
                 Spacer(minLength: 4)
                 if let u = item.join, item.end > .now {
@@ -88,64 +88,58 @@ private struct TimerCard: View {
     @State private var custom: String?
     @FocusState private var typing: Bool
     var body: some View {
-        Module(padding: 14) {
-            ZStack {
-                if c.active { running.transition(reduceMotion ? .opacity : .pop) } else { presets.transition(reduceMotion ? .opacity : .pop) }
-            }
-            .animation(reduceMotion ? Motion.calm : Motion.tab, value: c.active)
+        ZStack {
+            RoundedRectangle(cornerRadius: Theme.radius, style: .continuous).fill(Theme.card)
+            if c.active { running.transition(reduceMotion ? .opacity : .pop) } else { presets.transition(reduceMotion ? .opacity : .pop) }
         }
+        .animation(reduceMotion ? Motion.calm : Motion.tab, value: c.active)
     }
     private var presets: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            HStack(spacing: 6) {
-                Text("Zamanlayıcı").font(.headline).lineLimit(1)
-                Spacer(minLength: 0)
-                if custom == nil {
-                    Button("Özel") { custom = ""; typing = true }.buttonStyle(.press).font(.callout.weight(.medium)).foregroundStyle(.orange).frame(height: 24)
-                } else {
-                    TextField("", text: Binding(get: { custom ?? "" }, set: { custom = String($0.filter(\.isNumber).prefix(3)) }))
-                        .textFieldStyle(.plain).multilineTextAlignment(.trailing).focused($typing).frame(width: 34).onSubmit(startCustom).accessibilityLabel("Dakika")
-                        .padding(.horizontal, 8).frame(height: 24).background(Capsule().fill(Theme.card))
-                    Button { startCustom() } label: { Text("Başlat").font(.callout.weight(.semibold)).foregroundStyle(.orange).frame(height: 24) }.buttonStyle(.press)
+        HStack(spacing: 6) {
+            Image(systemName: "timer").font(.system(size: 13, weight: .semibold)).foregroundStyle(.orange)
+            Text("Zamanlayıcı").font(.callout.weight(.semibold)).lineLimit(1)
+            Spacer(minLength: 8)
+            if custom == nil {
+                ForEach([5, 10, 15, 25, 45], id: \.self) { m in
+                    Button { c.start(Double(m) * 60) } label: { chip("\(m) dk") }.buttonStyle(.press).accessibilityLabel("\(m) dakikalık zamanlayıcı başlat")
                 }
-            }
-            .frame(height: 16)
-            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8), count: 3), spacing: 8) {
-                ForEach([1, 5, 10, 15, 25, 45], id: \.self) { m in
-                    Button { c.start(Double(m) * 60) } label: {
-                        VStack(spacing: 0) {
-                            Text("\(m)").font(.system(size: 20, weight: .medium, design: .rounded))
-                            Text("dk").font(.subheadline).opacity(0.75)
-                        }
-                        .foregroundStyle(.orange).frame(maxWidth: .infinity).frame(height: 76)
-                        .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(Color.orange.opacity(0.18))).contentShape(Rectangle())
-                    }
-                    .buttonStyle(.press).accessibilityLabel("\(m) dakikalık zamanlayıcı başlat")
-                }
+                Button { custom = ""; typing = true } label: { chip("Özel") }.buttonStyle(.press).help("Dakikayı kendin yaz")
+            } else {
+                TextField("", text: Binding(get: { custom ?? "" }, set: { custom = String($0.filter(\.isNumber).prefix(3)) }))
+                    .textFieldStyle(.plain).multilineTextAlignment(.trailing).focused($typing).frame(width: 40).onSubmit(startCustom).accessibilityLabel("Dakika")
+                    .padding(.horizontal, 10).frame(height: 28).background(Capsule().fill(Theme.card))
+                Text("dk").font(.callout).foregroundStyle(Theme.secondary)
+                Button("Vazgeç") { custom = nil }.buttonStyle(PillButton())
+                Button("Başlat") { startCustom() }.buttonStyle(PillButton(prominent: true)).disabled((Int(custom ?? "") ?? 0) == 0)
             }
         }
+        .padding(.leading, 14).padding(.trailing, 8)
+    }
+    private func chip(_ t: String) -> some View {
+        Text(t).font(.callout.weight(.medium)).monospacedDigit().padding(.horizontal, 12).frame(height: 28).background(Capsule().fill(Theme.card)).contentShape(Capsule())
     }
     private func startCustom() { if let m = Int(custom ?? ""), m > 0 { c.start(Double(m) * 60) }; custom = nil }
     private var running: some View {
-        VStack(spacing: 12) {
+        HStack(spacing: 10) {
             TimelineView(.periodic(from: .now, by: c.running ? 1 : 3600)) { ctx in
-                ZStack {
-                    Circle().stroke(Color.orange.opacity(0.22), lineWidth: 7)
-                    Circle().trim(from: 0, to: c.fraction(at: ctx.date)).stroke(.orange, style: .init(lineWidth: 7, lineCap: .round)).rotationEffect(.degrees(-90))
-                        .animation(reduceMotion ? nil : .linear(duration: 1), value: ctx.date)
-                    Text(clock(c.left(at: ctx.date).rounded(.up))).font(.system(size: 28, weight: .medium, design: .rounded)).monospacedDigit()
+                HStack(spacing: 10) {
+                    ZStack {
+                        Circle().stroke(Color.orange.opacity(0.25), lineWidth: 4)
+                        Circle().trim(from: 0, to: c.fraction(at: ctx.date)).stroke(.orange, style: .init(lineWidth: 4, lineCap: .round)).rotationEffect(.degrees(-90))
+                            .animation(reduceMotion ? nil : .linear(duration: 1), value: ctx.date)
+                    }
+                    .frame(width: 22, height: 22)
+                    Text(clock(c.left(at: ctx.date).rounded(.up))).font(.system(size: 20, weight: .medium, design: .rounded)).monospacedDigit()
                         .contentTransition(.numericText(countsDown: true)).animation(reduceMotion ? nil : .snappy, value: ctx.date)
                 }
                 .accessibilityElement().accessibilityLabel("Kalan süre").accessibilityValue(clock(c.left(at: ctx.date)))
             }
-            .frame(width: 126, height: 126)
-            HStack(spacing: 10) {
-                IconButton(icon: "xmark", label: "İptal et", active: true, size: 38, glyph: 14) { c.cancel() }
-                IconButton(icon: c.running ? "pause.fill" : "play.fill", label: c.running ? "Duraklat" : "Sürdür", active: true, size: 38, glyph: 15) { c.running ? c.pause() : c.resume() }
-                Button("+5 dk") { c.add(300) }.buttonStyle(PillButton())
-            }
+            Spacer(minLength: 0)
+            Button("+5 dk") { c.add(300) }.buttonStyle(PillButton())
+            IconButton(icon: c.running ? "pause.fill" : "play.fill", label: c.running ? "Duraklat" : "Sürdür", active: true, size: 28, glyph: 12) { c.running ? c.pause() : c.resume() }
+            IconButton(icon: "xmark", label: "İptal et", active: true, size: 28, glyph: 11) { c.cancel() }
         }
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .padding(.leading, 14).padding(.trailing, 8)
     }
 }
 
@@ -176,15 +170,17 @@ struct ShelfTab: View {
         .animation(Motion.tab, value: downloads.files)
         .animation(Motion.tab, value: showDownloads)
         .animation(Motion.quick, value: targeted)
-        .onDrop(of: [.fileURL, .url], isTargeted: $targeted) { _ in showDownloads = false; return DragFiles.drop(at: nil) }
+        .onDrop(of: [.fileURL, .url], isTargeted: $targeted) { _ in showDownloads = false; model.receiving = false; return DragFiles.drop(at: nil) }
         .onAppear { if model.receiving { showDownloads = false }; shelf.prune(); if showDownloads { downloads.watch() } }
         .onChange(of: showDownloads) { if showDownloads { downloads.watch() } else { downloads.rest() } }
         .onDisappear { downloads.rest() }
     }
     @ViewBuilder private var parked: some View {
         if shelf.files.isEmpty {
+            // Leaves at once: fading out behind the files, it could get stuck there.
             Empty(icon: "tray.and.arrow.down", title: targeted ? "Bırak, dursun" : "Dosyaları buraya bırak", detail: "Dosyayı çentiğe sürükle, pencere değiştir, sonra istediğin yere geri sürükle.\nAsılları yerinde kalır.")
                 .overlay(RoundedRectangle(cornerRadius: Theme.radius, style: .continuous).strokeBorder(style: .init(lineWidth: 1.5, dash: [6, 5])).foregroundStyle(targeted ? Color.accentColor : .white.opacity(0.22)))
+                .transition(.asymmetric(insertion: .opacity, removal: .identity))
         } else {
             row(shelf.files, false).background(RoundedRectangle(cornerRadius: Theme.radius, style: .continuous).strokeBorder(Color.accentColor, lineWidth: 2).opacity(targeted ? 1 : 0))
         }

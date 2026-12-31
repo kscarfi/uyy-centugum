@@ -98,6 +98,8 @@ final class Search: ObservableObject {
         return [c("Not Al", "square.and.pencil") { $0.adding = .note },
                 c("Sıralı Kopyala Yapıştır", "list.number") { m in PasteQueue.shared.toggle(); m.dismiss() },
                 c("Ekran Görüntüsü Al", "camera.viewfinder") { $0.close(); s.screenshot() },
+                c(Recorder.shared.on ? "Ekran Kaydını Bitir" : "Ekranı Kaydet", "record.circle") { m in let id = Notches.shared.current?.displayID; m.close(); DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) { Recorder.shared.toggle(display: id) } },
+                c("Aynaya Bak", "web.camera") { $0.adding = .mirror },
                 c("Ekrandan Renk Seç", "eyedropper") { $0.close(); s.pickColor() },
                 c("Koyu Mod", "circle.lefthalf.filled") { _ in s.refresh(); s.toggleDark() },
                 c("Night Shift", "moon.fill") { _ in s.refresh(); s.toggleNightShift() },

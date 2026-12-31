@@ -213,6 +213,11 @@ final class SystemControls: ObservableObject {
     }
 
     func lock() { _ = lockNow?() }
+    func sleepDisplay() {
+        let p = Process()
+        p.executableURL = URL(fileURLWithPath: "/usr/bin/pmset"); p.arguments = ["displaysleepnow"]
+        try? p.run()
+    }
 
     private func readBattery() -> (Int, Bool)? {
         guard let blob = IOPSCopyPowerSourcesInfo()?.takeRetainedValue(), let list = IOPSCopyPowerSourcesList(blob)?.takeRetainedValue() as? [CFTypeRef] else { return nil }

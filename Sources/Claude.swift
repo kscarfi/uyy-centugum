@@ -29,6 +29,21 @@ final class Claude: ObservableObject {
     @Published private(set) var sessions: [Session] = []
     @Published private(set) var serviceIssue: String?
     @Published var draft = ""
+    /// The last few questions asked from here, kept on this Mac only.
+    @Published private(set) var asked = UserDefaults.standard.stringArray(forKey: "asked") ?? []
+    func remember(_ q: String) {
+        guard !q.isEmpty else { return }
+        asked = Array(([String(q.prefix(500))] + asked.filter { $0 != q.prefix(500) }).prefix(5))
+        UserDefaults.standard.set(asked, forKey: "asked")
+    }
+    func forgetAsked() { asked = []; UserDefaults.standard.removeObject(forKey: "asked") }
+    /// Limits the user already knows about. They are shown in a quiet colour.
+    @Published private(set) var known = Set(UserDefaults.standard.stringArray(forKey: "limitsKnown") ?? [])
+    static func key(_ l: Limit) -> String { l.raw + (l.percent >= 100 ? "#dolu" : "") }
+    private func know() {
+        let now = Set(limits.filter { $0.percent >= 80 }.map(Self.key))
+        if now != known { known = now; UserDefaults.standard.set(Array(now), forKey: "limitsKnown") }
+    }
 
     private var timer: Timer?
     private var login: Process?
@@ -63,6 +78,7 @@ final class Claude: ObservableObject {
     /// Called whenever the Claude tab comes on screen.
     func appeared() {
         if updated.map({ Date.now.timeIntervalSince($0) > 60 }) ?? true { refresh() }
+        know()
         loadSessions()
         checkStatus()
     }
@@ -161,7 +177,7 @@ final class Claude: ObservableObject {
         let d = UserDefaults.standard
         let r = Self.news(limits, told: Set(d.stringArray(forKey: "limitsTold") ?? []))
         d.set(Array(r.told), forKey: "limitsTold")
-        if Settings.shared.limitAlerts, !r.say.isEmpty { Activities.shared.show(.message(icon: Brand.claude.rawValue, text: r.say.joined(separator: " · ")), for: 6, tab: .claude) }
+        if Settings.shared.limitAlerts, !r.say.isEmpty { Activities.shared.show(.message(icon: Brand.claude.rawValue, text: r.say.joined(separator: " · ")), for: 6, tab: .claude); DispatchQueue.main.asyncAfter(deadline: .now() + 6) { [weak self] in self?.know() } }
         // Looks again just after a reset that matters, instead of up to a quarter of an hour later.
         recheck?.invalidate()
         guard let next = limits.filter({ r.told.contains($0.raw) }).compactMap(\.resets).filter({ $0 > .now }).min() else { return }
@@ -276,6 +292,14 @@ final class Claude: ObservableObject {
         case (.chat, false): open("https://claude.ai/new", q)
         case (.code, false): open("https://claude.ai/code")
         }
+    }
+    /// Claude's app takes no file in a link, so the file waits on the clipboard.
+    func ask(about files: [URL]) {
+        guard !files.isEmpty else { return }
+        NSPasteboard.general.clearContents()
+        NSPasteboard.general.writeObjects(files.map { $0 as NSURL })
+        new(.chat)
+        Activities.shared.show(.message(icon: Brand.claude.rawValue, text: "Dosya kopyalandı, sohbete ⌘V ile ekle"), for: 6)
     }
     func resume(_ s: Session) { open("claude://code/continue", [URLQueryItem(name: "session", value: s.id)]) }
     func openUsagePage() { open("https://claude.ai/settings/usage") }

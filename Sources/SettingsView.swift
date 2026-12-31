@@ -32,7 +32,7 @@ final class SettingsWindow {
     }
 
     private static func add<V: View>(_ id: String, _ title: String, _ icon: String, _ v: V) {
-        let size = CGSize(width: 540, height: ["general": 700, "interaction": 610, "news": 520, "helpers": 480, "tabs": 330, "apps": 470, "clipboard": 350][id]!)
+        let size = CGSize(width: 540, height: ["general": 760, "interaction": 610, "news": 520, "helpers": 480, "tabs": 330, "apps": 470, "clipboard": 350][id]!)
         let c = NSHostingController(rootView: v.frame(width: size.width, height: size.height))
         c.sizingOptions = []
         c.preferredContentSize = size
@@ -65,7 +65,11 @@ private final class Panes: NSTabViewController {
 private struct General: View {
     @ObservedObject private var s = Settings.shared
     @ObservedObject private var updates = Updates.shared
+    @ObservedObject private var guardian = LaunchGuard.shared
+    @ObservedObject private var crash = CrashReport.shared
     @State private var message: String?
+    @State private var old = Updates.previous()?.version
+    @State private var confirmBack = false
     var body: some View {
         Form {
             Section("Sürüm") {
@@ -79,7 +83,25 @@ private struct General: View {
                     else if updates.ready != nil { Button("Şimdi Kur") { updates.install() }.buttonStyle(.borderedProminent) }
                     else { Button("Denetle") { updates.check() } }
                 }
-                Option("Yeni sürümleri haber ver", "Birkaç saatte bir GitHub'a bakar. Kurmak için senin tıklaman gerekir.", $s.autoUpdate)
+                Option("Yeni sürüm çıkınca sor", "Birkaç saatte bir GitHub'a bakar, çentikte güncellemek ister misin diye sorar. Kendiliğinden kurmaz.", $s.autoUpdate)
+                if let old {
+                    HStack {
+                        VStack(alignment: .leading, spacing: 2) { Text("Önceki sürüm: \(old)"); Text("Bu sürümde bir sorun yaşarsan geri dönebilirsin. Verilerin kalır.").font(.callout).foregroundStyle(.secondary) }
+                        Spacer()
+                        Button("Geri Dön…") { confirmBack = true }.disabled(updates.busy)
+                    }
+                    .confirmationDialog("\(old) sürümüne dönülsün mü?", isPresented: $confirmBack) { Button("\(old) Sürümüne Dön") { updates.goBack() }; Button("Vazgeç", role: .cancel) {} } message: { Text("Çentuğum kapanıp yeniden açılır.") }
+                }
+            }
+            if guardian.safe {
+                Section("Güvenli açılış") {
+                    Text("Çentuğum iki kez üst üste açılamadığı için müzik, aygıt bildirimleri, pencere yerleştirme ve ekran görüntüsü yakalama kapalı başladı.").foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                    HStack { if crash.file != nil { Button("Çökme Raporunu Kopyala") { crash.copy() } }; Spacer(); Button("Normal Aç") { guardian.normal() }.buttonStyle(.borderedProminent) }
+                }
+            } else if crash.file != nil {
+                Section("Beklenmedik kapanma") {
+                    HStack { Text("Rapor uygulamanın nerede durduğunu söyler. Pano içeriğin raporda yer almaz.").foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true); Spacer(); Button("Raporu Kopyala") { crash.copy() } }
+                }
             }
             Section {
                 Toggle("Mac açılınca başlat", isOn: Binding(get: { s.launchAtLogin }, set: { message = s.setLaunchAtLogin($0) }))
@@ -95,7 +117,7 @@ private struct General: View {
                 Toggle("Kısayolları kullan", isOn: $s.shortcutEnabled).onChange(of: s.shortcutEnabled) { Notches.shared.updateShortcut() }
                 Grid(alignment: .leading, horizontalSpacing: 10, verticalSpacing: 5) {
                     GridRow { key("⌃⌥N"); Text("Panel"); key("⌃⌥S"); Text("Sıralı yapıştırma") }
-                    GridRow { key("⌃⌥V"); Text("Pano"); key("⌃⌥C"); Text("Seçili metin, Claude ile") }
+                    GridRow { key("⌃⌥V"); Text("Pano, 1-9 yapıştırır"); key("⌃⌥C"); Text("Seçili metin, Claude ile") }
                     GridRow { key("⌃⌥F"); Text("Ara, hesapla"); key("⌘1-6"); Text("Panelde sekme değiştir") }
                     GridRow { key("⌃⌥K"); Text("Hızlı not"); key("⌥1-9"); Text("Panelde şeritten aç") }
                 }
@@ -106,6 +128,7 @@ private struct General: View {
             Section("Görünüm") {
                 Toggle("Çentikte canlı bilgileri göster", isOn: $s.showWings)
                 Toggle("Uygulama şeridini göster", isOn: $s.showDock)
+                Toggle("Menü çubuğunda da simge göster", isOn: $s.menuIcon)
             }
             Section { HStack { Button("Tanıtımı Göster") { TourView.restart() }; Spacer(); Button("Çentuğum'dan Çık") { NSApp.terminate(nil) } } }
         }

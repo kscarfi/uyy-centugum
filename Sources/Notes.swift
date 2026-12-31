@@ -129,7 +129,7 @@ private struct NoteRow: View {
         Button { Clipboard.shared.deliver(note.text, model) } label: {
             VStack(alignment: .leading, spacing: 3) {
                 Text(note.text).font(.callout).lineLimit(2).multilineTextAlignment(.leading)
-                Text(note.date.formatted(.relative(presentation: .named))).font(.subheadline).foregroundStyle(Theme.secondary)
+                Text(note.date.formatted(.relative(presentation: .named))).font(.callout).foregroundStyle(Theme.secondary)
             }
             .frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 11).padding(.vertical, 8).padding(.trailing, hover ? 20 : 0)
             .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(hover ? Theme.cardHover : Theme.card)).contentShape(Rectangle())

@@ -2,7 +2,7 @@ import SwiftUI
 import UniformTypeIdentifiers
 
 /// Screens that take the place of the tabs for a while.
-enum AddKind: Hashable { case tabs, whatsapp, rename(String), search, note, snippet(UUID?), space(String?), selection, strip(UUID?) }
+enum AddKind: Hashable { case tabs, whatsapp, rename(String), search, note, snippet(UUID?), space(String?), selection, strip(UUID?), mirror }
 
 struct PinIcon: View {
     let pin: Pin

@@ -98,6 +98,7 @@ final class Settings: ObservableObject {
     @Published var diskNews: Bool { didSet { d.set(diskNews, forKey: "diskNews") } }
     @Published var netNews: Bool { didSet { d.set(netNews, forKey: "netNews") } }
     @Published var limitAlerts: Bool { didSet { d.set(limitAlerts, forKey: "limitAlerts") } }
+    @Published var menuIcon: Bool { didSet { d.set(menuIcon, forKey: "menuIcon"); MenuIcon.shared.update() } }
     @Published var autoUpdate: Bool { didSet { d.set(autoUpdate, forKey: "autoUpdate") } }
     @Published var habits: Habits { didSet { save(habits, "habits") } }
     @Published var snippets: [Snippet] { didSet { save(snippets, "snippets") } }
@@ -141,6 +142,7 @@ final class Settings: ObservableObject {
         netNews = d.bool(forKey: "netNews")
         limitAlerts = d.bool(forKey: "limitAlerts")
         autoUpdate = d.bool(forKey: "autoUpdate")
+        menuIcon = d.bool(forKey: "menuIcon")
         habits = d.data(forKey: "habits").flatMap { try? JSONDecoder().decode(Habits.self, from: $0) } ?? Habits()
         hoverTabs = d.bool(forKey: "hoverTabs")
         previews = d.bool(forKey: "previews")

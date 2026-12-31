@@ -45,8 +45,13 @@ final class Updates: ObservableObject {
         DispatchQueue.main.asyncAfter(deadline: .now() + 20) { [weak self] in self?.auto() }
     }
     private func auto() {
-        guard Settings.shared.autoUpdate, !busy, ready == nil else { return }
-        check(quiet: true)
+        guard Settings.shared.autoUpdate, !busy else { return }
+        if let r = ready { ask(r) } else { check(quiet: true) }
+    }
+    /// A bad moment, such as a meeting, is tried again a little later.
+    private func ask(_ r: Release) {
+        guard ready == r else { return }
+        if !UpdateAsk.shared.offer(r) { DispatchQueue.main.asyncAfter(deadline: .now() + 600) { [weak self] in self?.ask(r) } }
     }
     func check(quiet: Bool = false) {
         guard !busy else { return }
@@ -60,10 +65,7 @@ final class Updates: ObservableObject {
                 guard let found else { state = quiet ? old : .failed("Yeni sürüm bilgisi alınamadı. İnternetini kontrol edip tekrar dene."); return }
                 guard Self.newer(found.version, than: Self.version) else { state = quiet ? .idle : .current; return }
                 state = .available(found)
-                if quiet, UserDefaults.standard.string(forKey: "toldVersion") != found.version {
-                    UserDefaults.standard.set(found.version, forKey: "toldVersion")
-                    Activities.shared.show(.message(icon: "arrow.down.circle.fill", text: "\(found.version) sürümü hazır"), for: 6)
-                }
+                if quiet { ask(found) }
             }
         }.resume()
     }
@@ -84,7 +86,7 @@ final class Updates: ObservableObject {
                 guard let kept else { state = .failed("İndirme tamamlanamadı. Tekrar dene."); return }
                 state = .installing(r)
                 DispatchQueue.global(qos: .userInitiated).async {
-                    let result = Self.replace(Bundle.main.bundleURL, from: kept, expecting: r.version, sha256: r.sha256)
+                    let result = Self.replace(Bundle.main.bundleURL, from: kept, expecting: r.version, sha256: r.sha256, keepIn: Self.old)
                     DispatchQueue.main.async { self.finish(result, kept) }
                 }
             }
@@ -119,7 +121,7 @@ final class Updates: ObservableObject {
         return p.terminationStatus == 0
     }
     /// Checks the download, then swaps the app in one step, so a failure leaves the old one whole.
-    static func replace(_ app: URL, from dmg: URL, expecting version: String, sha256: String) -> Problem? {
+    static func replace(_ app: URL, from dmg: URL, expecting version: String, sha256: String, keepIn: URL? = nil) -> Problem? {
         let fm = FileManager.default
         guard let data = try? Data(contentsOf: dmg, options: .mappedIfSafe), SHA256.hash(data: data).map({ String(format: "%02x", $0) }).joined() == sha256 else { return .damaged }
         let mount = fm.temporaryDirectory.appendingPathComponent("centik-surum-\(UUID().uuidString)")
@@ -134,9 +136,52 @@ final class Updates: ObservableObject {
             defer { try? fm.removeItem(at: room) }
             let copy = room.appendingPathComponent(app.lastPathComponent)
             guard tool("/usr/bin/ditto", ["--noqtn", new.path, copy.path]) else { return .blocked }
+            if let keepIn { keep(app, in: keepIn) }
             _ = try fm.replaceItemAt(app, withItemAt: copy)
             return nil
         } catch { return .blocked }
+    }
+
+    // MARK: Going back
+
+    static let old = AppPaths.support.appendingPathComponent("Onceki")
+    /// The version before this one, kept under a name that is not an app, so macOS never opens it by itself.
+    static func previous(in dir: URL = old) -> (folder: URL, version: String)? {
+        guard let f = (try? FileManager.default.contentsOfDirectory(at: dir, includingPropertiesForKeys: nil))?.first(where: { $0.pathExtension == "onceki" }),
+              let info = NSDictionary(contentsOf: f.appendingPathComponent("Contents/Info.plist")), let v = info["CFBundleShortVersionString"] as? String else { return nil }
+        return (f, v)
+    }
+    private static func keep(_ app: URL, in dir: URL) {
+        let fm = FileManager.default
+        try? fm.removeItem(at: dir)
+        try? fm.createDirectory(at: dir, withIntermediateDirectories: true)
+        if !tool("/usr/bin/ditto", [app.path, dir.appendingPathComponent("uygulama.onceki").path]) { try? fm.removeItem(at: dir) }
+    }
+    /// Puts the kept version in the place of the app. The kept copy stays until the next update.
+    static func restore(_ app: URL, from dir: URL = old) -> Problem? {
+        let fm = FileManager.default
+        guard let p = previous(in: dir) else { return .damaged }
+        do {
+            let room = try fm.url(for: .itemReplacementDirectory, in: .userDomainMask, appropriateFor: app, create: true)
+            defer { try? fm.removeItem(at: room) }
+            let copy = room.appendingPathComponent(app.lastPathComponent)
+            guard tool("/usr/bin/ditto", [p.folder.path, copy.path]), tool("/usr/bin/codesign", ["--verify", "--deep", "--strict", copy.path]),
+                  Bundle(url: copy)?.bundleIdentifier == Bundle(url: app)?.bundleIdentifier else { return .damaged }
+            _ = try fm.replaceItemAt(app, withItemAt: copy)
+            return nil
+        } catch { return .blocked }
+    }
+    func goBack() {
+        guard !busy else { return }
+        switch Self.restore(Bundle.main.bundleURL) {
+        case nil:
+            // Do not offer the version the user just left. A newer one is offered as usual.
+            UserDefaults.standard.set(Self.version, forKey: "skipVersion")
+            LaunchGuard.shared.settled()
+            Self.relaunch()
+        case .damaged: state = .failed("Önceki sürüm bozulmuş, geri dönülemedi.")
+        case .blocked: state = .failed("macOS uygulamayı değiştirmeye izin vermedi.")
+        }
     }
     /// Starts the app again once this copy has gone.
     static func relaunch() {

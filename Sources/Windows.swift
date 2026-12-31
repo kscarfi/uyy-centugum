@@ -249,13 +249,13 @@ private struct SnapPalette: View {
         ZStack(alignment: .topLeading) {
             NotchShape(top: 10, bottom: 26).fill(.black).padding(.horizontal, 12)
             ForEach(others, id: \.name) { o in
-                Text(o.name).font(.subheadline.weight(.semibold)).foregroundStyle(Theme.secondary).lineLimit(1).frame(width: o.width).offset(x: o.x - origin.x, y: origin.y - o.top - 22)
+                Text(o.name).font(.callout.weight(.semibold)).foregroundStyle(Theme.secondary).lineLimit(1).frame(width: o.width).offset(x: o.x - origin.x, y: origin.y - o.top - 22)
                 Rectangle().fill(.white.opacity(0.2)).frame(width: 1, height: 58).offset(x: o.x - 13 - origin.x, y: origin.y - o.top)
             }
             ForEach(Array(snap.spots.enumerated()), id: \.offset) { _, s in
                 VStack(spacing: 5) {
                     Tile(place: s.0.place, on: snap.target == s.0)
-                    Text(s.0.place.title).font(.subheadline.weight(.medium)).foregroundStyle(snap.target == s.0 ? .white : Theme.secondary)
+                    Text(s.0.place.title).font(.callout.weight(.medium)).foregroundStyle(snap.target == s.0 ? .white : Theme.secondary)
                 }
                 .frame(width: s.1.width).offset(x: s.1.minX - origin.x, y: origin.y - s.1.maxY)
             }
@@ -435,7 +435,7 @@ struct SpacePane: View {
                     if let icon { Image(nsImage: icon).resizable().frame(width: 20, height: 20) }
                     Text(title).font(.callout).lineLimit(1)
                     Spacer(minLength: 0)
-                    Text(detail).font(.subheadline).foregroundStyle(Theme.secondary)
+                    Text(detail).font(.callout).foregroundStyle(Theme.secondary)
                 }
                 .padding(.horizontal, 8).frame(height: 27).background(RoundedRectangle(cornerRadius: 8, style: .continuous).fill(hover ? Theme.card : .clear)).contentShape(Rectangle())
             }
