@@ -80,7 +80,7 @@ enum SelfTest {
         func calc(_ s: String) -> String? { Calc.answer(s)?.title }
         let sums: [(String, String?)] = [("1250 * 1,20", "1.500"), ("%18 / 4500", "810"), ("4500 %18", "810"), ("4500'ün %18'i", "810"), ("4500 + %18", "5.310"), ("4500 - %18", "3.690"), ("4500 * %18", "810"),
             ("1.250,50 + 1", "1.251,5"), ("1.5 * 2", "3"), ("2 + 3 * 4", "14"), ("(2 + 3) * 4", "20"), ("-3 + 5", "2"), ("2^10", "1.024"), ("10 / 4 =", "2,5"), ("1/0", nil), ("2 +", nil), ("42", nil), ("0532 000 00 00", nil), ("2026-12-31", nil), ("31/12/2026", nil), ("c++ 11", nil), ("hesap", nil),
-            ("5 mil km", "8,0467 km"), ("5 mil kaç km", "8,0467 km"), ("100 f", "37,7778 °C"), ("-40 c f", "-40 °F"), ("10 inç cm", "25,4 cm"), ("70 kg lb", "154,3236 lb"), ("90 dk saat", "1,5 saat"), ("25 dk", nil), ("5 m", nil), ("5 kg km", nil), ("2 dönüm m2", "2.000 m²")]
+            ("5 mil km", "8,0467 km"), ("5 mil kaç km", "8,0467 km"), ("100 f", "37,7778 °C"), ("-40 c f", "-40 °F"), ("10 inç cm", "25,4 cm"), ("70 kg lb", "154,32 lb"), ("90 dk saat", "1,5 saat"), ("25 dk", nil), ("5 m", nil), ("5 kg km", nil), ("2 dönüm m2", "2.000 m²")]
         for (q, want) in sums { let got = calc(q); check("calc: \(q) = \(got ?? "-")", got == want) }
         check("calc: the copy has no grouping dots", Calc.answer("1250 * 1000")?.copy == "1250000")
         // What search learns

@@ -13,4 +13,4 @@ show_status_bar = show_tab_view = show_toolbar = show_pathbar = show_sidebar = F
 icon_size = 128
 text_size = 13
 icon_locations = {name: (180, 205), "Uygulamalar": (480, 205)}
-hide_extensions = [name]
+# No hide_extensions: it writes FinderInfo on the app, which breaks strict signature checks.

@@ -27,9 +27,11 @@ jobs:
         if: always()
         run: |
           mkdir -p out && open "build/Uyy Çentuğum!.dmg" && sleep 6 && screencapture -x out/kurulum.png || true
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with: { name: kurulum, path: out, if-no-files-found: ignore }
+          cp build/work/zemin@2x.png out/ || true
+          codesign --verify --deep --strict --verbose=2 "/Volumes/Uyy Çentuğum!/Uyy Çentuğum!.app" > out/imza.txt 2>&1 || true
+          cd out && git init -q -b ekranlar-kurulum && git add -A
+          git -c user.name=github-actions -c user.email=41898282+github-actions[bot]@users.noreply.github.com commit -qm "Kurulum penceresi"
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" ekranlar-kurulum
 
   ekranlar:
     runs-on: macos-26
@@ -38,13 +40,14 @@ jobs:
       - uses: actions/checkout@v7
       - run: ./build.sh dev
       - name: Ekranlar ve canlı test
-        env: { TZ: Europe/Istanbul }
+        env: { TZ: Europe/Istanbul, SWIFT_BACKTRACE: "enable=yes,color=no,interactive=no" }
         run: |
           A="build/Uyy Çentuğum!.app/Contents/MacOS/Centik"; mkdir -p out
           run() { "$@" > "out/$N.txt" 2>&1 & P=$!; for _ in $(seq "$S"); do kill -0 $P 2> /dev/null || return 0; sleep 1; done; echo "süre doldu" >> "out/$N.txt"; kill $P; }
           N=ekran-1 S=100 run "$A" --snapshot "$PWD/out"
           N=ekran-2 S=100 run "$A" --snapshot "$PWD/out" new
-          N=canli S=240 run "$A" --livetest
+          N=canli-hover S=90 run "$A" --livetest hover "$PWD/out/canli-1.txt"
+          N=canli-flow S=90 run "$A" --livetest flow "$PWD/out/canli-2.txt"
           tail -n 200 out/*.txt
       - name: Görüntüleri dala koy
         if: always()

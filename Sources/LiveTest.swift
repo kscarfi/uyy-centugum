@@ -23,7 +23,7 @@ enum LiveTest {
         DragFiles.current = { files }
         let pins = Settings.shared.pins
         let old = (Settings.shared.hoverDelay, Settings.shared.haptics)
-        Settings.shared.hoverDelay = 0.12; Settings.shared.haptics = false
+        Settings.shared.hoverDelay = 0.12; Settings.shared.haptics = false; Settings.shared.toured = true
         Notches.shared.rebuild()
         for w in Notches.shared.windows {
             let n = w.screen.localizedName, f = w.screen.frame
