@@ -33,6 +33,26 @@ jobs:
           git -c user.name=github-actions -c user.email=41898282+github-actions[bot]@users.noreply.github.com commit -qm "Kurulum penceresi"
           git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" "kurulum-$GITHUB_REF_NAME"
 
+  # Aynı film eski macOS'ta: bazı çizim farkları yalnızca orada görünüyor.
+  film-15:
+    runs-on: macos-15
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - run: ./build.sh dev
+      - name: Kapanışı filme al
+        run: |
+          sw_vers; mkdir -p out
+          "build/Uyy Çentuğum!.app/Contents/MacOS/Centik" --snapshot "$PWD/out" closing > out/kapanis.txt 2>&1 & P=$!
+          for _ in $(seq 60); do kill -0 $P 2> /dev/null || break; sleep 1; done; kill $P 2> /dev/null || true
+          cat out/kapanis.txt
+      - name: Görüntüleri dala koy
+        if: always()
+        run: |
+          cd out && git init -q -b "film15-$GITHUB_REF_NAME" && git add -A
+          git -c user.name=github-actions -c user.email=41898282+github-actions[bot]@users.noreply.github.com commit -qm "Film"
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" "film15-$GITHUB_REF_NAME"
+
   ekranlar:
     runs-on: macos-26
     timeout-minutes: 20
