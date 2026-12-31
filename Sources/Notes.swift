@@ -187,6 +187,6 @@ struct SnippetCard: View {
         .buttonStyle(.press).onHover { hover = $0 }.animation(Motion.quick, value: hover)
         .overlay(alignment: .topTrailing) { if hover { IconButton(icon: "pencil", label: L("Düzenle"), size: 24, glyph: 11) { model.adding = .snippet(snippet.id) }.background(Circle().fill(.black.opacity(0.75))).padding(4) } }
         .contextMenu { Button(L("Düzenle…")) { model.adding = .snippet(snippet.id) }; Button(L("Sil")) { Snippet.delete(snippet) } }
-        .accessibilityHint("Kopyalar").accessibilityAction(named: L("Düzenle")) { model.adding = .snippet(snippet.id) }.accessibilityAction(named: L("Sil")) { Snippet.delete(snippet) }
+        .accessibilityHint(L("Kopyalar")).accessibilityAction(named: L("Düzenle")) { model.adding = .snippet(snippet.id) }.accessibilityAction(named: L("Sil")) { Snippet.delete(snippet) }
     }
 }

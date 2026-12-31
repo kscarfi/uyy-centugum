@@ -675,3 +675,4 @@ Dil	Language
 Mac ile aynı	Same as the Mac
 Değişiklik için Çentuğum yeniden açılır.	Çentuğum reopens to apply the change.
 Yeniden Aç	Reopen
+Kopyalar	Copies
