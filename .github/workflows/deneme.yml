@@ -76,6 +76,11 @@ jobs:
           N=ekran-2 S=100 run "$A" --snapshot "$PWD/out" new
           mkdir -p out/en; N=ekran-en S=100 run "$A" --snapshot "$PWD/out/en" --en
           else
+          # Yeni açılan Mac'te Spotlight hemen hazır olmuyor. Ekran görüntüsü testi ona bağlı.
+          T="$HOME/spotlight-$RANDOM.txt"; echo merhaba > "$T"; B=$SECONDS
+          for _ in $(seq 60); do [[ -n "$(mdfind -name "$(basename "$T")")" ]] && break; sleep 1; done
+          mdutil -s / > out/spotlight.txt 2>&1 || true
+          echo "Spotlight: $((SECONDS - B)) sn, buldu: $(mdfind -name "$(basename "$T")" | wc -l)" | tee -a out/spotlight.txt; rm "$T"
           defaults write com.apple.universalaccess reduceMotion -bool false || true
           N=kapanis S=30 run "$A" --snapshot "$PWD/out" closing
           N=canli-hover S=90 run "$A" --livetest hover "$PWD/out/canli-1.txt"

@@ -226,7 +226,10 @@ enum LiveTest {
         let im = NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: 60, pixelsHigh: 40, bitsPerSample: 8, samplesPerPixel: 4, hasAlpha: true, isPlanar: false, colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0)!.representation(using: .png, properties: [:])!
         try? im.write(to: shot); let yes = try! PropertyListSerialization.data(fromPropertyList: true, format: .binary, options: 0); _ = yes.withUnsafeBytes { setxattr(shot.path, "com.apple.metadata:kMDItemIsScreenCapture", $0.baseAddress, yes.count, 0, 0) }
         for _ in 0..<24 where !Shelf.shared.files.contains(shot) { await wait(0.5) }
-        check("shots: a new screenshot reaches the shelf", Shelf.shared.files.contains(shot)); try? FileManager.default.removeItem(at: shot); Shelf.shared.prune(); check("shots: the shelf is as before", Shelf.shared.files == files)
+        // Whether macOS itself has found it tells a slow Spotlight from a fault of ours.
+        let md = Process(), said = Pipe(); md.executableURL = URL(fileURLWithPath: "/usr/bin/mdfind"); md.arguments = ["kMDItemIsScreenCapture == 1"]; md.standardOutput = said; md.standardError = FileHandle.nullDevice
+        try? md.run(); let known = String(decoding: said.fileHandleForReading.readDataToEndOfFile(), as: UTF8.self).contains(shot.lastPathComponent)
+        check("shots: a new screenshot reaches the shelf (Spotlight has it: \(known))", Shelf.shared.files.contains(shot)); try? FileManager.default.removeItem(at: shot); Shelf.shared.prune(); check("shots: the shelf is as before", Shelf.shared.files == files)
         (S.pins, S.snippets, S.notes, S.lastTab, S.hoverDelay, S.haptics) = saved
     }
 
