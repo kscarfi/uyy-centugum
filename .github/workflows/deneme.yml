@@ -1,15 +1,24 @@
-name: Pano
+name: Acilis
 on: { push: { branches: ["dev/**"] } }
 jobs:
-  pano:
-    runs-on: macos-26
-    timeout-minutes: 5
+  acilis:
+    strategy: { fail-fast: false, matrix: { os: [macos-26, macos-15], v: ["2.4", "2.5"] } }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 6
     steps:
-      - uses: actions/checkout@v7
       - run: |
-          (sleep 25; echo) | bash sertifika.sh & P=$!
-          sleep 4
-          pbpaste | base64 -D > "$RUNNER_TEMP/s.p12"
-          /usr/bin/openssl pkcs12 -in "$RUNNER_TEMP/s.p12" -passin pass:centik -nokeys -clcerts 2>/dev/null | /usr/bin/openssl x509 -noout -subject
-          osascript -l JavaScript -e 'ObjC.import("AppKit"); ObjC.deepUnwrap($.NSPasteboard.generalPasteboard.types).join(" ")' | tee /dev/stderr | grep -q ConcealedType
-          wait $P; echo "sonra: [$(pbpaste)]"; [[ -z "$(pbpaste)" ]] && echo PANO-TAMAM
+          set +e
+          sw_vers -productVersion
+          curl -fsSL -o a.dmg "https://github.com/kscarfi/uyy-centugum/releases/download/v${{ matrix.v }}/Uyy.Centugum.dmg"
+          M=$(hdiutil attach a.dmg -nobrowse | grep -o '/Volumes/.*' | tail -1)
+          ditto "$M"/*.app /Applications/Test.app
+          A=/Applications/Test.app
+          codesign --verify --deep --strict --verbose=2 "$A"; codesign -dvvv "$A" 2>&1 | grep -E 'Authority|flags|Signature|TeamId|CDHash='
+          spctl -a -vv "$A"
+          open "$A"; echo "open: $?"; sleep 8
+          pgrep -lf Test.app && echo "CALISIYOR" || echo "ACILMADI"
+          pkill -f Test.app; sleep 1
+          "$A/Contents/MacOS/Centik" > o.txt 2>&1 & P=$!; sleep 6; kill -0 $P 2>/dev/null && echo "DOGRUDAN CALISIYOR"; kill $P 2>/dev/null; wait $P; echo "cikis $?"; tail -20 o.txt
+          ls ~/Library/Logs/DiagnosticReports /Library/Logs/DiagnosticReports | grep -i centik
+          for f in ~/Library/Logs/DiagnosticReports/Centik*; do head -c 3500 "$f"; done
+          log show --last 2m --style compact --predicate '(process == "amfid" OR process == "syspolicyd" OR process == "kernel") AND (eventMessage CONTAINS[c] "centik" OR eventMessage CONTAINS "Test.app")' | tail -25 | cut -c1-300
