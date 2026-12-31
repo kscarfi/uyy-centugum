@@ -47,7 +47,7 @@ jobs:
         env:
           CERT: ${{ secrets.CENTIK_SERTIFIKA }}
         run: |
-          [[ -n "$CERT" ]] || { echo "CENTIK_SERTIFIKA yok, sertifikasız imzalanacak."; exit 0; }
+          [[ -n "$CERT" ]] || { echo "::error::CENTIK_SERTIFIKA sırrı yok. Sertifikasız sürüm, kullanıcıların izinlerini sıfırlar."; exit 1; }
           ID=$(bash .github/sertifika-hazirla.sh)
           echo "CENTIK_SELF=$ID" >> "$GITHUB_ENV"
 

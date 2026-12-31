@@ -85,7 +85,7 @@ cd uyy-centugum
 
 ## İzinler ve isteğe bağlı özellikler
 
-- **Erişilebilirlik:** Pencere yerleştirme, sıralı yapıştırma ve seçili metni Claude'a gönderme için gerekir. macOS bu izni her yeni sürümde tekrar isteyebilir. O zaman paneldeki **İzni yenile** düğmesi eski kaydı siler, sen yalnızca yeniden açarsın.
+- **Erişilebilirlik:** Pencere yerleştirme, sıralı yapıştırma ve seçili metni Claude'a gönderme için gerekir. 2.5'e geçerken bir kez yenilemen gerekir, sonraki sürümlerde korunması beklenir. İzin yine kaybolursa paneldeki **İzni yenile** düğmesi eski kaydı siler, sen yalnızca yeniden açarsın.
 - **İndirilenler:** Son inen dosyaları Raf'ta göstermek için. İlk kez açtığında sorulur.
 - **Claude limitleri:** Mac'inde Claude Code (`claude` komutu) kurulu olmalı. Claude sekmesinden bir kez giriş yapman gerekir.
 - **Claude Code bildirimleri:** Varsayılan olarak kapalıdır. Yardımcılar'dan açarsan `~/.claude/settings.json` dosyası yedeklenir ve içine üç hook eklenir.
