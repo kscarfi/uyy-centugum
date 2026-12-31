@@ -199,7 +199,7 @@ struct ClipboardTab: View {
                 // Always whole rows. The arrow says there are more until the user has scrolled.
                 .scrollTargetBehavior(.viewAligned).scrollIndicators(.never)
                 .overlay(alignment: .bottom) {
-                    if below, board.filtered.count > 8 {
+                    if below, board.filtered.count > 8, !model.numbered(settings) {
                         HStack(spacing: 4) { Image(systemName: "chevron.down").font(.system(size: 9, weight: .bold)); Text(L("\(board.filtered.count - 8) öğe daha")) }
                             .font(.callout.weight(.medium)).padding(.horizontal, 10).frame(height: 22).background(Capsule().fill(Color(white: 0.24))).overlay(Capsule().strokeBorder(.white.opacity(0.14)))
                             .shadow(color: .black.opacity(0.5), radius: 6, y: 2).padding(.bottom, 4).allowsHitTesting(false).accessibilityHidden(true).transition(.pop)

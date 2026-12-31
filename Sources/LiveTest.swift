@@ -169,8 +169,8 @@ enum LiveTest {
             film.map(Shelf.shared.remove); Activities.shared.clear()
         } else { log += "skip recording: no permission\n" }
         // Three places for a dragged file
-        DragFiles.current = { [URL(fileURLWithPath: "/etc/hosts")] }; w.model.receiving = true; w.open(); await wait(1.2)
-        check("drop: the three places go once the file is let go", w.model.open && !w.model.receiving); w.close(); DragFiles.current = { [] }
+        DragFiles.current = { [URL(fileURLWithPath: "/etc/hosts")] }; w.model.receiving = true; p = CGPoint(x: f.midX, y: f.maxY - 60); w.open(); await wait(1.2)
+        check("drop: the three places go once the file is let go (open \(w.model.open), receiving \(w.model.receiving))", w.model.open && !w.model.receiving); w.close(); p = away; DragFiles.current = { [] }
         // Shortcut screens
         p = CGPoint(x: f.midX, y: f.midY)
         Notches.shared.present(.note); await wait(0.5); check("note: opens ready to write", Notches.shared.current?.model.adding == .note && Notches.shared.current?.panel.firstResponder is NSText)
