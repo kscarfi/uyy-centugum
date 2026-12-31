@@ -37,7 +37,13 @@ if [[ "${1:-}" == dmg ]]; then
   swiftc "${FLAGS[@]}" Resources/dmg.swift -o "$W/zemin" && "$W/zemin" "$W"
   tiffutil -cathidpicheck "$W/zemin.png" "$W/zemin@2x.png" -out "$W/zemin.tiff" 2> /dev/null
   # dmgbuild lays out the window without needing Finder. It stays inside build/.
-  [[ -x "$W/venv/bin/dmgbuild" ]] || { python3 -m venv "$W/venv" && "$W/venv/bin/pip" install -q dmgbuild==1.6.5; }
-  "$W/venv/bin/dmgbuild" -s Resources/dmg.py -D app="$APP" -D icon="$W/AppIcon.icns" -D background="$W/zemin.tiff" "$NAME" "$B/$NAME.dmg" > /dev/null
+  # It needs Python 3.11 or newer; without it the image is plain but works.
+  [[ -x "$W/venv/bin/dmgbuild" ]] || { python3 -m venv "$W/venv" && "$W/venv/bin/pip" install -q dmgbuild==2.0.0; } || echo "dmgbuild kurulamadı, pencere sade olacak."
+  if [[ ! -x "$W/venv/bin/dmgbuild" ]]; then
+    mkdir -p "$W/dmg"; ditto "$APP" "$W/dmg/$NAME.app"; ln -sfn /Applications "$W/dmg/Uygulamalar"
+    hdiutil create -quiet -volname "$NAME" -srcfolder "$W/dmg" -format UDZO "$B/$NAME.dmg"
+  else
+    "$W/venv/bin/dmgbuild" -s Resources/dmg.py -D app="$APP" -D icon="$W/AppIcon.icns" -D background="$W/zemin.tiff" "$NAME" "$B/$NAME.dmg" > /dev/null
+  fi
 fi
 echo "Hazır: $B"

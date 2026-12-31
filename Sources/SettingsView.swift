@@ -32,7 +32,7 @@ final class SettingsWindow {
     }
 
     private static func add<V: View>(_ id: String, _ title: String, _ icon: String, _ v: V) {
-        let size = CGSize(width: 540, height: ["general": 700, "interaction": 560, "news": 520, "helpers": 480, "tabs": 330, "apps": 470, "clipboard": 350][id]!)
+        let size = CGSize(width: 540, height: ["general": 700, "interaction": 610, "news": 520, "helpers": 480, "tabs": 330, "apps": 470, "clipboard": 350][id]!)
         let c = NSHostingController(rootView: v.frame(width: size.width, height: size.height))
         c.sizingOptions = []
         c.preferredContentSize = size
@@ -190,6 +190,11 @@ private struct InteractionPane: View {
             }
             Section("Kendiliğinden") {
                 Option("Duruma uygun sekmeyle aç", "Toplantı yakınsa Bugün, yeni kopyaladıysan Pano, müzik çalıyorsa Müzik.", $s.smartTab)
+                HStack {
+                    VStack(alignment: .leading, spacing: 2) { Text("Aramada sık seçtiklerin üste çıkar"); Text("Yalnızca bu Mac'te tutulur. Pano içeriği kaydedilmez.").font(.callout).foregroundStyle(.secondary) }
+                    Spacer()
+                    Button("Sıfırla") { s.habits = Habits() }.disabled(s.habits.picks.isEmpty)
+                }
             }
         }
         .formStyle(.grouped)
@@ -254,7 +259,7 @@ private struct AppsPane: View {
                 Picker("Şerit", selection: Binding(get: { s.stripID }, set: { s.show($0) })) { ForEach(s.strips) { Text($0.name).tag($0.id) } }.fixedSize()
                 Spacer()
                 Button("Yeni Şerit…") { add(.strip(nil)) }
-                Button("Ad…") { add(.strip(s.stripID)) }.accessibilityLabel("Şeridi yeniden adlandır")
+                Button("Adlandır…") { add(.strip(s.stripID)) }.accessibilityLabel("Şeridi yeniden adlandır")
                 Button("Sil") { s.removeStrip(s.stripID) }.disabled(s.strips.count == 1)
             }
             Text("Sürükleyerek sırala. Panelde simgeyi şeridin dışına sürükleyip bırakırsan kalkar.").foregroundStyle(.secondary)
