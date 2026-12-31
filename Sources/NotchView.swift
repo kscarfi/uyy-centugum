@@ -306,7 +306,7 @@ private struct Peek: View {
                 case .downloading(_, let p): Text(L("İndiriliyor, %\(Int(p * 100))")).monospacedDigit()
                 case .installing: Text(L("Kuruluyor, Çentuğum yeniden açılacak"))
                 case .failed(let why): Text(why)
-                default: Text(L("Güncellemek ister misin?"))
+                default: Text(L("Şimdi güncellensin mi?"))
                 }
             }
             .font(.callout).foregroundStyle(Theme.secondary).lineLimit(2)

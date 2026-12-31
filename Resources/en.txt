@@ -194,7 +194,7 @@ Ekran görüntüsü Rafta	Screenshot is on the Shelf
 {} sürümü hazır	Version {} is ready
 İndiriliyor, %{}	Downloading, {}%
 Kuruluyor, Çentuğum yeniden açılacak	Installing, Çentuğum will reopen
-Güncellemek ister misin?	Update now?
+Şimdi güncellensin mi?	Update now?
 Kapat	Close
 Sonra	Later
 Güncelle	Update
