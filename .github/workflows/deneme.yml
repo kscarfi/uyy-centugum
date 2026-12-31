@@ -7,7 +7,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - run: |
-          (sleep 7; echo) | bash sertifika.sh & P=$!
+          (sleep 25; echo) | bash sertifika.sh & P=$!
           sleep 4
           pbpaste | base64 -D > "$RUNNER_TEMP/s.p12"
           /usr/bin/openssl pkcs12 -in "$RUNNER_TEMP/s.p12" -passin pass:centik -nokeys -clcerts 2>/dev/null | /usr/bin/openssl x509 -noout -subject
