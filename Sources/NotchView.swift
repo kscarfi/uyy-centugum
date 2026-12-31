@@ -316,16 +316,17 @@ private struct Peek: View {
 
 /// Moves on the window server, so it costs this app no processor time.
 struct Equalizer: NSViewRepresentable {
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    func makeNSView(context: Context) -> NSView { Bars(moving: !reduceMotion) }
-    func updateNSView(_ v: NSView, context: Context) {}
-    private final class Bars: NSView {
-        let moving: Bool
-        init(moving: Bool) { self.moving = moving; super.init(frame: .zero); wantsLayer = true; setAccessibilityElement(false) }
+    func makeNSView(context: Context) -> NSView { Bars() }
+    func updateNSView(_ v: NSView, context: Context) { (v as? Bars)?.play() }
+    final class Bars: NSView {
+        private var bars: [CALayer] = []
+        private var seen: NSObjectProtocol?
+        init() { super.init(frame: .zero); wantsLayer = true; setAccessibilityElement(false) }
         required init?(coder: NSCoder) { nil }
+        deinit { if let seen { NotificationCenter.default.removeObserver(seen) } }
         override func layout() {
             super.layout()
-            guard let layer, layer.sublayers == nil, bounds.width > 0 else { return }
+            guard let layer, bars.isEmpty, bounds.width > 0 else { return }
             for i in 0..<4 {
                 let b = CALayer()
                 b.backgroundColor = NSColor.white.withAlphaComponent(0.8).cgColor
@@ -334,13 +335,27 @@ struct Equalizer: NSViewRepresentable {
                 b.position = CGPoint(x: bounds.width / 2 + (CGFloat(i) - 1.5) * 4.5, y: bounds.midY)
                 b.transform = CATransform3DMakeScale(1, 0.45, 1)
                 layer.addSublayer(b)
-                guard moving else { continue }
+                bars.append(b)
+            }
+            play()
+        }
+        /// Anything that can stop a layer (another window, a hidden screen, sleep) leads back here.
+        override func viewDidMoveToWindow() {
+            super.viewDidMoveToWindow()
+            if let seen { NotificationCenter.default.removeObserver(seen) }
+            seen = window.map { NotificationCenter.default.addObserver(forName: NSWindow.didChangeOcclusionStateNotification, object: $0, queue: .main) { [weak self] _ in self?.play() } }
+            play()
+        }
+        var playing: Bool { !bars.isEmpty && bars.allSatisfy { $0.animation(forKey: "level") != nil } }
+        func play() {
+            guard window != nil else { return }
+            for (i, b) in bars.enumerated() where b.animation(forKey: "level") == nil {
                 let a = CAKeyframeAnimation(keyPath: "transform.scale.y")
                 a.values = [[0.3, 0.9, 0.45, 1, 0.3], [0.8, 0.35, 1, 0.5, 0.8], [0.45, 1, 0.3, 0.75, 0.45], [0.7, 0.3, 0.85, 0.4, 0.7]][i]
                 a.duration = [1.1, 0.95, 1.25, 1.05][i]
                 a.calculationMode = .cubic
                 a.repeatCount = .infinity
-                a.isRemovedOnCompletion = false // keeps going after the window was hidden or the Mac slept
+                a.isRemovedOnCompletion = false
                 a.preferredFrameRateRange = CAFrameRateRange(minimum: 15, maximum: 30, preferred: 30)
                 b.add(a, forKey: "level")
             }
