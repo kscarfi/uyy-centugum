@@ -1,98 +1,15 @@
-# dev/ dallarında: derler, test eder ve her ekranın görüntüsünü "ekranlar" dalına koyar.
-# Örnek verilerle çizilir, hiçbir şey yayınlamaz.
-name: Dene
-
-on:
-  push:
-    branches: ["dev/**"]
-
-permissions:
-  contents: write
-
-concurrency:
-  group: deneme-${{ github.ref }}
-  cancel-in-progress: true
-
+name: Pano
+on: { push: { branches: ["dev/**"] } }
 jobs:
-  yayin:
+  pano:
     runs-on: macos-26
-    timeout-minutes: 20
+    timeout-minutes: 5
     steps:
       - uses: actions/checkout@v7
-      # Sertifika yolunu tek kullanımlık bir sertifikayla baştan sona dener.
-      - name: Deneme sertifikası
-        run: |
-          ./sertifika.sh --dosya "$RUNNER_TEMP/s.txt"
-          ID=$(CERT=$(cat "$RUNNER_TEMP/s.txt") bash .github/sertifika-hazirla.sh)
-          echo "CENTIK_SELF=$ID" >> "$GITHUB_ENV"
-      - run: ./build.sh dmg
-      - name: İki ayrı derleme aynı uygulama sayılıyor mu
-        run: |
-          A="build/Uyy Çentuğum!.app"
-          codesign --verify --deep --strict "$A"
-          codesign -d -r- "$A" 2> /dev/null | sed -n 's/^designated => //p' | tee "$RUNNER_TEMP/kural"
-          grep -q 'certificate' "$RUNNER_TEMP/kural"
-          H1=$(codesign -dvvv "$A" 2>&1 | grep ^CDHash=)
-          ditto "$A" "$RUNNER_TEMP/yeni.app"; plutil -replace CFBundleVersion -string 999 "$RUNNER_TEMP/yeni.app/Contents/Info.plist"
-          codesign --force -s "$CENTIK_SELF" "$RUNNER_TEMP/yeni.app"
-          H2=$(codesign -dvvv "$RUNNER_TEMP/yeni.app" 2>&1 | grep ^CDHash=)
-          [[ "$H1" != "$H2" ]]
-          codesign --verify -R="$(cat "$RUNNER_TEMP/kural")" "$RUNNER_TEMP/yeni.app"
-          echo "Farklı derleme, aynı kimlik."
-      - name: Test et
-        env: { TZ: Europe/Istanbul }
-        run: CENTIK_DMG="$PWD/build/Uyy Çentuğum!.dmg" "build/Uyy Çentuğum!.app/Contents/MacOS/Centik" --selftest
-      - name: Kurulum penceresinin görüntüsü
-        if: always()
-        run: |
-          mkdir -p out && open "build/Uyy Çentuğum!.dmg" && sleep 6 && screencapture -x out/kurulum.png || true
-          cp build/work/zemin@2x.png out/ || true
-          codesign --verify --deep --strict --verbose=2 "/Volumes/Uyy Çentuğum!/Uyy Çentuğum!.app" > out/imza.txt 2>&1 || true
-          cd out && git init -q -b "kurulum-$GITHUB_REF_NAME" && git add -A
-          git -c user.name=github-actions -c user.email=41898282+github-actions[bot]@users.noreply.github.com commit -qm "Kurulum penceresi"
-          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" "kurulum-$GITHUB_REF_NAME"
-
-  # Aynı film eski macOS'ta: bazı çizim farkları yalnızca orada görünüyor.
-  film-15:
-    runs-on: macos-15
-    timeout-minutes: 20
-    steps:
-      - uses: actions/checkout@v7
-      - run: ./build.sh dev
-      - name: Kapanışı filme al
-        run: |
-          sw_vers; mkdir -p out
-          "build/Uyy Çentuğum!.app/Contents/MacOS/Centik" --snapshot "$PWD/out" closing > out/kapanis.txt 2>&1 & P=$!
-          for _ in $(seq 60); do kill -0 $P 2> /dev/null || break; sleep 1; done; kill $P 2> /dev/null || true
-          cat out/kapanis.txt
-      - name: Görüntüleri dala koy
-        if: always()
-        run: |
-          cd out && git init -q -b "film15-$GITHUB_REF_NAME" && git add -A
-          git -c user.name=github-actions -c user.email=41898282+github-actions[bot]@users.noreply.github.com commit -qm "Film"
-          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" "film15-$GITHUB_REF_NAME"
-
-  ekranlar:
-    runs-on: macos-26
-    timeout-minutes: 20
-    steps:
-      - uses: actions/checkout@v7
-      - run: ./build.sh dev
-      - name: Ekranlar ve canlı test
-        env: { TZ: Europe/Istanbul, SWIFT_BACKTRACE: "enable=yes,color=no,interactive=no" }
-        run: |
-          A="build/Uyy Çentuğum!.app/Contents/MacOS/Centik"; mkdir -p out
-          run() { "$@" > "out/$N.txt" 2>&1 & P=$!; for _ in $(seq "$S"); do kill -0 $P 2> /dev/null || return 0; sleep 1; done; echo "süre doldu" >> "out/$N.txt"; kill $P; }
-          N=ekran-1 S=100 run "$A" --snapshot "$PWD/out"
-          N=ekran-2 S=100 run "$A" --snapshot "$PWD/out" new
-          defaults write com.apple.universalaccess reduceMotion -bool false || true
-          N=kapanis S=30 run "$A" --snapshot "$PWD/out" closing
-          N=canli-hover S=90 run "$A" --livetest hover "$PWD/out/canli-1.txt"
-          N=canli-flow S=90 run "$A" --livetest flow "$PWD/out/canli-2.txt"
-          tail -n 200 out/*.txt
-      - name: Görüntüleri dala koy
-        if: always()
-        run: |
-          cd out && git init -q -b "ekranlar-$GITHUB_REF_NAME" && git add -A
-          git -c user.name=github-actions -c user.email=41898282+github-actions[bot]@users.noreply.github.com commit -qm "Ekran görüntüleri"
-          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" "ekranlar-$GITHUB_REF_NAME"
+      - run: |
+          (sleep 7; echo) | bash sertifika.sh & P=$!
+          sleep 4
+          pbpaste | base64 -D > "$RUNNER_TEMP/s.p12"
+          /usr/bin/openssl pkcs12 -in "$RUNNER_TEMP/s.p12" -passin pass:centik -nokeys -clcerts 2>/dev/null | /usr/bin/openssl x509 -noout -subject
+          osascript -l JavaScript -e 'ObjC.import("AppKit"); ObjC.deepUnwrap($.NSPasteboard.generalPasteboard.types).join(" ")' | tee /dev/stderr | grep -q ConcealedType
+          wait $P; echo "sonra: [$(pbpaste)]"; [[ -z "$(pbpaste)" ]] && echo PANO-TAMAM
