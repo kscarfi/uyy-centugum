@@ -29,9 +29,9 @@ jobs:
           mkdir -p out && open "build/Uyy Çentuğum!.dmg" && sleep 6 && screencapture -x out/kurulum.png || true
           cp build/work/zemin@2x.png out/ || true
           codesign --verify --deep --strict --verbose=2 "/Volumes/Uyy Çentuğum!/Uyy Çentuğum!.app" > out/imza.txt 2>&1 || true
-          cd out && git init -q -b ekranlar-kurulum && git add -A
+          cd out && git init -q -b "kurulum-$GITHUB_REF_NAME" && git add -A
           git -c user.name=github-actions -c user.email=41898282+github-actions[bot]@users.noreply.github.com commit -qm "Kurulum penceresi"
-          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" ekranlar-kurulum
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" "kurulum-$GITHUB_REF_NAME"
 
   ekranlar:
     runs-on: macos-26
@@ -54,6 +54,6 @@ jobs:
       - name: Görüntüleri dala koy
         if: always()
         run: |
-          cd out && git init -q -b ekranlar && git add -A
+          cd out && git init -q -b "ekranlar-$GITHUB_REF_NAME" && git add -A
           git -c user.name=github-actions -c user.email=41898282+github-actions[bot]@users.noreply.github.com commit -qm "Ekran görüntüleri"
-          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" ekranlar
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" "ekranlar-$GITHUB_REF_NAME"
