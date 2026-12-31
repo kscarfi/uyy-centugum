@@ -32,12 +32,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         if checking { LaunchCheck.run(); return }
         DispatchQueue.main.asyncAfter(deadline: .now() + 3) {
             CrashReport.shared.look()
-            if guardian.safe { Activities.shared.show(.message(icon: "shield.lefthalf.filled", text: "Güvenli açılış: bazı özellikler kapalı"), for: 7) }
+            if guardian.safe { Activities.shared.show(.message(icon: "shield.lefthalf.filled", text: L("Güvenli açılış: bazı özellikler kapalı")), for: 7) }
         }
         if !Settings.shared.toured {
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) { Notches.shared.openHere() }
         } else if Permission.shared.lost {
-            DispatchQueue.main.asyncAfter(deadline: .now() + 7) { if Permission.shared.lost { Activities.shared.show(.message(icon: "hand.raised.fill", text: "Erişilebilirlik iznini yenile"), for: 6) } }
+            DispatchQueue.main.asyncAfter(deadline: .now() + 7) { if Permission.shared.lost { Activities.shared.show(.message(icon: "hand.raised.fill", text: L("Erişilebilirlik iznini yenile")), for: 6) } }
         }
     }
 
@@ -61,17 +61,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private func installEditMenu() {
         let main = NSMenu()
         let appItem = NSMenuItem(), app = NSMenu()
-        app.addItem(withTitle: "Ayarlar…", action: #selector(showSettings), keyEquivalent: ",").target = self
-        app.addItem(withTitle: "Pencereyi Kapat", action: #selector(NSWindow.performClose(_:)), keyEquivalent: "w")
-        app.addItem(withTitle: "Çentuğum'dan Çık", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
+        app.addItem(withTitle: L("Ayarlar…"), action: #selector(showSettings), keyEquivalent: ",").target = self
+        app.addItem(withTitle: L("Pencereyi Kapat"), action: #selector(NSWindow.performClose(_:)), keyEquivalent: "w")
+        app.addItem(withTitle: L("Çentuğum'dan Çık"), action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
         appItem.submenu = app
         main.addItem(appItem)
-        let editItem = NSMenuItem(), edit = NSMenu(title: "Düzen")
-        edit.addItem(withTitle: "Geri Al", action: Selector(("undo:")), keyEquivalent: "z")
-        edit.addItem(withTitle: "Kes", action: #selector(NSText.cut(_:)), keyEquivalent: "x")
-        edit.addItem(withTitle: "Kopyala", action: #selector(NSText.copy(_:)), keyEquivalent: "c")
-        edit.addItem(withTitle: "Yapıştır", action: #selector(NSText.paste(_:)), keyEquivalent: "v")
-        edit.addItem(withTitle: "Tümünü Seç", action: #selector(NSText.selectAll(_:)), keyEquivalent: "a")
+        let editItem = NSMenuItem(), edit = NSMenu(title: L("Düzen"))
+        edit.addItem(withTitle: L("Geri Al"), action: Selector(("undo:")), keyEquivalent: "z")
+        edit.addItem(withTitle: L("Kes"), action: #selector(NSText.cut(_:)), keyEquivalent: "x")
+        edit.addItem(withTitle: L("Kopyala"), action: #selector(NSText.copy(_:)), keyEquivalent: "c")
+        edit.addItem(withTitle: L("Yapıştır"), action: #selector(NSText.paste(_:)), keyEquivalent: "v")
+        edit.addItem(withTitle: L("Tümünü Seç"), action: #selector(NSText.selectAll(_:)), keyEquivalent: "a")
         editItem.submenu = edit
         main.addItem(editItem)
         NSApp.mainMenu = main

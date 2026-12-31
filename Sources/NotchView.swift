@@ -205,9 +205,9 @@ private struct Closed: View {
         case .music, .news(.track): Artwork(image: artwork, size: 21, radius: 5.5)
         case .meeting(.soon(let i, _)): Image(systemName: "video.fill").font(.system(size: 12, weight: .semibold)).foregroundStyle(i.color).accessibilityLabel(i.title)
         case .meeting(.call): Image(systemName: system.micMuted == true ? "mic.slash.fill" : "mic.fill").font(.system(size: 13, weight: .semibold)).foregroundStyle(system.micMuted == true ? Theme.danger : .green)
-                .contentTransition(.symbolEffect(.replace)).accessibilityLabel(system.micMuted == true ? "Mikrofon kapalı" : "Mikrofon açık")
-        case .queue: Image(systemName: "list.number").font(.system(size: 13, weight: .semibold)).foregroundStyle(.yellow).accessibilityLabel("Sıralı yapıştırma")
-        case .recording: Circle().fill(.red).frame(width: 10, height: 10).accessibilityLabel("Ekran kaydediliyor")
+                .contentTransition(.symbolEffect(.replace)).accessibilityLabel(system.micMuted == true ? L("Mikrofon kapalı") : L("Mikrofon açık"))
+        case .queue: Image(systemName: "list.number").font(.system(size: 13, weight: .semibold)).foregroundStyle(.yellow).accessibilityLabel(L("Sıralı yapıştırma"))
+        case .recording: Circle().fill(.red).frame(width: 10, height: 10).accessibilityLabel(L("Ekran kaydediliyor"))
         case .news(.level(let icon, let v)): Image(systemName: icon, variableValue: v).font(.system(size: 13, weight: .semibold))
         case .news(.shot(let i)):
             if let i { Image(nsImage: i).resizable().aspectRatio(contentMode: .fill).frame(width: 26, height: 20).clipShape(RoundedRectangle(cornerRadius: 4, style: .continuous)) } else { Image(systemName: "photo") }
@@ -228,19 +228,19 @@ private struct Closed: View {
             }
             .font(.system(size: 13, weight: .semibold, design: .rounded)).monospacedDigit().foregroundStyle(.orange).frame(width: 60, alignment: .trailing).multilineTextAlignment(.trailing)
         case .meeting(.soon(let i, let started)):
-            Group { if started { Text("Şimdi") } else { Text(timerInterval: Date.now...max(i.start, .now), countsDown: true) } }
+            Group { if started { Text(L("Şimdi")) } else { Text(timerInterval: Date.now...max(i.start, .now), countsDown: true) } }
                 .font(.system(size: 13, weight: .semibold, design: .rounded)).monospacedDigit().frame(width: 60, alignment: .trailing).multilineTextAlignment(.trailing)
         case .meeting(.call(let i)):
             Text(timerInterval: Date.now...max(i.end, .now), countsDown: true).font(.system(size: 13, weight: .medium, design: .rounded)).monospacedDigit().foregroundStyle(Theme.secondary).frame(width: 60, alignment: .trailing).multilineTextAlignment(.trailing)
         case .recording(let s): Text(timerInterval: s...Date.distantFuture, countsDown: false).font(.system(size: 13, weight: .semibold, design: .rounded)).monospacedDigit().foregroundStyle(.red).frame(width: 60, alignment: .trailing).multilineTextAlignment(.trailing)
         case .queue(let n): Text("\(n)").font(.system(size: 13, weight: .bold, design: .rounded)).monospacedDigit().foregroundStyle(.yellow).contentTransition(.numericText())
-        case .news(.level(_, let v)): Text("%\(Int((v * 100).rounded()))").font(.system(size: 13, weight: .semibold, design: .rounded)).monospacedDigit().contentTransition(.numericText())
+        case .news(.level(_, let v)): Text(L("%\(Int((v * 100).rounded()))")).font(.system(size: 13, weight: .semibold, design: .rounded)).monospacedDigit().contentTransition(.numericText())
         case .news(.device(let n)):
-            if let b = n.battery, n.on { Text("%\(b)").font(.system(size: 13, weight: .semibold, design: .rounded)).monospacedDigit().foregroundStyle(b <= 20 ? Theme.danger : .green) }
+            if let b = n.battery, n.on { Text(L("%\(b)")).font(.system(size: 13, weight: .semibold, design: .rounded)).monospacedDigit().foregroundStyle(b <= 20 ? Theme.danger : .green) }
             else { Image(systemName: n.on ? "checkmark.circle.fill" : "minus.circle.fill").font(.system(size: 14, weight: .semibold)).symbolRenderingMode(.hierarchical).foregroundStyle(n.on ? .green : Theme.secondary) }
         case .news(.shot): Image(systemName: "tray.and.arrow.down.fill").font(.system(size: 12, weight: .semibold)).foregroundStyle(Theme.secondary)
         case .news(.power(let l, let c)):
-            Text("%\(l)").font(.system(size: 13, weight: .semibold, design: .rounded)).monospacedDigit().foregroundStyle(c ? .green : l <= 20 ? Theme.danger : .white)
+            Text(L("%\(l)")).font(.system(size: 13, weight: .semibold, design: .rounded)).monospacedDigit().foregroundStyle(c ? .green : l <= 20 ? Theme.danger : .white)
         default: EmptyView()
         }
     }
@@ -255,9 +255,9 @@ private struct Closed: View {
             HStack(spacing: 5) { Text(n.name).fontWeight(.semibold).truncationMode(.middle); Text(n.words).foregroundStyle(Theme.secondary).layoutPriority(1) }
                 .font(.callout).lineLimit(1).padding(.horizontal, 18).frame(height: 22)
         case .news(.level(_, let v)): LevelBar(value: v).frame(width: 250, height: 5).frame(height: 16)
-        case .news(.shot): Text("Ekran görüntüsü Rafta").font(.callout.weight(.medium)).lineLimit(1).frame(height: 22)
+        case .news(.shot): Text(L("Ekran görüntüsü Rafta")).font(.callout.weight(.medium)).lineLimit(1).frame(height: 22)
         case .news(.timerDone):
-            Label("Süre doldu", systemImage: "bell.fill").font(.title3.weight(.semibold)).foregroundStyle(.orange).frame(height: 32)
+            Label(L("Süre doldu"), systemImage: "bell.fill").font(.title3.weight(.semibold)).foregroundStyle(.orange).frame(height: 32)
         default: EmptyView()
         }
     }
@@ -300,13 +300,13 @@ private struct Peek: View {
     @ViewBuilder private func update(_ r: Updates.Release) -> some View {
         Image(nsImage: NSApp.applicationIconImage).resizable().frame(width: 46, height: 46).accessibilityHidden(true)
         VStack(alignment: .leading, spacing: 2) {
-            Text("\(r.version) sürümü hazır").font(.body.weight(.semibold)).lineLimit(1)
+            Text(L("\(r.version) sürümü hazır")).font(.body.weight(.semibold)).lineLimit(1)
             Group {
                 switch updates.state {
-                case .downloading(_, let p): Text("İndiriliyor, %\(Int(p * 100))").monospacedDigit()
-                case .installing: Text("Kuruluyor, Çentuğum yeniden açılacak")
+                case .downloading(_, let p): Text(L("İndiriliyor, %\(Int(p * 100))")).monospacedDigit()
+                case .installing: Text(L("Kuruluyor, Çentuğum yeniden açılacak"))
                 case .failed(let why): Text(why)
-                default: Text("Şimdi güncellemek ister misin?")
+                default: Text(L("Şimdi güncellemek ister misin?"))
                 }
             }
             .font(.callout).foregroundStyle(Theme.secondary).lineLimit(2)
@@ -314,43 +314,43 @@ private struct Peek: View {
         .frame(maxWidth: .infinity, alignment: .leading)
         switch updates.state {
         case .downloading, .installing: ProgressView().controlSize(.small)
-        case .failed: Button("Kapat") { model.close() }.buttonStyle(PillButton())
+        case .failed: Button(L("Kapat")) { model.close() }.buttonStyle(PillButton())
         default:
-            Button("Sonra") { model.close() }.buttonStyle(PillButton())
-            Button("Güncelle") { updates.install() }.buttonStyle(PillButton(prominent: true))
+            Button(L("Sonra")) { model.close() }.buttonStyle(PillButton())
+            Button(L("Güncelle")) { updates.install() }.buttonStyle(PillButton(prominent: true))
         }
     }
     @ViewBuilder private func recording(_ s: Date) -> some View {
         Circle().fill(.red).frame(width: 14, height: 14).padding(.leading, 4).accessibilityHidden(true)
         VStack(alignment: .leading, spacing: 2) {
-            Text("Ekran kaydediliyor").font(.body.weight(.semibold))
+            Text(L("Ekran kaydediliyor")).font(.body.weight(.semibold))
             Text(timerInterval: s...Date.distantFuture, countsDown: false).font(.callout).monospacedDigit().foregroundStyle(Theme.secondary)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
-        Button("Kaydı Bitir") { recorder.stop(); model.close() }.buttonStyle(PillButton(prominent: true))
+        Button(L("Kaydı Bitir")) { recorder.stop(); model.close() }.buttonStyle(PillButton(prominent: true))
     }
     private func words(_ a: String, _ b: String) -> some View {
         Button { model.expand() } label: {
             VStack(alignment: .leading, spacing: 2) { Text(a).font(.body.weight(.semibold)).lineLimit(1); Text(b).font(.callout).foregroundStyle(Theme.secondary).lineLimit(1).monospacedDigit() }
                 .frame(maxWidth: .infinity, alignment: .leading).contentShape(Rectangle())
         }
-        .buttonStyle(.plain).accessibilityHint("Paneli açar")
+        .buttonStyle(.plain).accessibilityHint(L("Paneli açar"))
     }
     @ViewBuilder private func meeting(_ p: Meetings.Phase) -> some View {
         let i = p.item, call = { if case .call = p { true } else { false } }()
         Capsule().fill(i.color).frame(width: 4, height: 38)
         words(i.title, "\(i.start.formatted(date: .omitted, time: .shortened)) - \(i.end.formatted(date: .omitted, time: .shortened))")
-        if !call { IconButton(icon: "web.camera", label: "Aynaya bak", active: true, size: 34, glyph: 14) { model.expand(); model.adding = .mirror } }
-        if let m = system.micMuted { IconButton(icon: m ? "mic.slash.fill" : "mic.fill", label: m ? "Mikrofonu aç" : "Mikrofonu kapat", active: true, size: 34, glyph: 14) { system.toggleMic() } }
-        if let u = i.join, !call { Button("Katıl") { NSWorkspace.shared.open(u); model.close() }.buttonStyle(PillButton(prominent: true)) }
+        if !call { IconButton(icon: "web.camera", label: L("Aynaya bak"), active: true, size: 34, glyph: 14) { model.expand(); model.adding = .mirror } }
+        if let m = system.micMuted { IconButton(icon: m ? "mic.slash.fill" : "mic.fill", label: m ? L("Mikrofonu aç") : L("Mikrofonu kapat"), active: true, size: 34, glyph: 14) { system.toggleMic() } }
+        if let u = i.join, !call { Button(L("Katıl")) { NSWorkspace.shared.open(u); model.close() }.buttonStyle(PillButton(prominent: true)) }
     }
     @ViewBuilder private func song(_ t: Media.Track) -> some View {
         Artwork(image: media.artwork, size: 50, radius: 11)
         words(t.title, t.artist.isEmpty ? media.playerName ?? "" : t.artist)
         HStack(spacing: 2) {
-            IconButton(icon: "backward.fill", label: "Önceki", active: true, size: 34, glyph: 14) { media.previous() }
-            IconButton(icon: t.playing ? "pause.fill" : "play.fill", label: t.playing ? "Duraklat" : "Çal", active: true, size: 38, glyph: 19) { media.toggle() }
-            IconButton(icon: "forward.fill", label: "Sonraki", active: true, size: 34, glyph: 14) { media.next() }
+            IconButton(icon: "backward.fill", label: L("Önceki"), active: true, size: 34, glyph: 14) { media.previous() }
+            IconButton(icon: t.playing ? "pause.fill" : "play.fill", label: t.playing ? L("Duraklat") : L("Çal"), active: true, size: 38, glyph: 19) { media.toggle() }
+            IconButton(icon: "forward.fill", label: L("Sonraki"), active: true, size: 34, glyph: 14) { media.next() }
         }
     }
 }
@@ -467,7 +467,7 @@ private struct Panel: View {
                 .animation(Motion.quick, value: model.receiving)
                 .overlay(alignment: .bottom) {
                     if case .level(let icon, let v)? = news.current {
-                        HStack(spacing: 10) { Image(systemName: icon, variableValue: v).frame(width: 20); LevelBar(value: v).frame(width: 170, height: 5); Text("%\(Int((v * 100).rounded()))").monospacedDigit().frame(width: 42, alignment: .trailing) }
+                        HStack(spacing: 10) { Image(systemName: icon, variableValue: v).frame(width: 20); LevelBar(value: v).frame(width: 170, height: 5); Text(L("%\(Int((v * 100).rounded()))")).monospacedDigit().frame(width: 42, alignment: .trailing) }
                             .font(.callout.weight(.semibold)).padding(.horizontal, 14).frame(height: 30).background(Capsule().fill(Color(white: 0.22))).overlay(Capsule().strokeBorder(.white.opacity(0.14)))
                             .shadow(color: .black.opacity(0.5), radius: 10, y: 3).padding(.bottom, 6).transition(.pop)
                     } else if case .device(let n)? = news.current {
@@ -478,7 +478,7 @@ private struct Panel: View {
                     } else if let u = undo.current {
                         HStack(spacing: 10) {
                             Text(u.text).font(.callout.weight(.medium)).lineLimit(1)
-                            Button("Geri Al") { undo.perform() }.buttonStyle(.plain).font(.callout.weight(.semibold)).foregroundStyle(.yellow)
+                            Button(L("Geri Al")) { undo.perform() }.buttonStyle(.plain).font(.callout.weight(.semibold)).foregroundStyle(.yellow)
                         }
                         .padding(.horizontal, 14).frame(height: 30).background(Capsule().fill(Color(white: 0.22))).overlay(Capsule().strokeBorder(.white.opacity(0.14)))
                         .shadow(color: .black.opacity(0.5), radius: 10, y: 3).padding(.bottom, 6).transition(.pop)
@@ -515,7 +515,7 @@ private struct Panel: View {
         case .shelf: ShelfTab(model: model)
         case .controls: ControlsTab(model: model)
         case .claude: ClaudeTab(model: model)
-        case nil: Empty(icon: "square.dashed", title: "Tüm sekmeler gizli", detail: "Ayarlar > Sekmeler bölümünden birini aç.")
+        case nil: Empty(icon: "square.dashed", title: L("Tüm sekmeler gizli"), detail: L("Ayarlar > Sekmeler bölümünden birini aç."))
         }
     }
 }
@@ -542,10 +542,10 @@ private struct Header: View {
     var body: some View {
         HStack(spacing: 10) {
             if let b = system.battery {
-                Label("%\(b.level)", systemImage: b.charging ? "battery.100percent.bolt" : b.level > 85 ? "battery.100percent" : b.level > 60 ? "battery.75percent" : b.level > 20 ? "battery.50percent" : "battery.25percent")
+                Label(L("%\(b.level)"), systemImage: b.charging ? "battery.100percent.bolt" : b.level > 85 ? "battery.100percent" : b.level > 60 ? "battery.75percent" : b.level > 20 ? "battery.50percent" : "battery.25percent")
                     .labelStyle(TightLabel())
                     .foregroundStyle(b.level <= 20 && !b.charging ? Theme.danger : Theme.secondary)
-                    .accessibilityLabel("Pil yüzde \(b.level)\(b.charging ? ", şarj oluyor" : "")")
+                    .accessibilityLabel(L("Pil yüzde \(b.level)\(b.charging ? L(", şarj oluyor") : "")"))
             }
             if let e = agenda.soon {
                 Button { Settings.shared.lastTab = .today } label: {
@@ -559,12 +559,12 @@ private struct Header: View {
             if let l = claude.worst, l.percent >= 80, Settings.shared.lastTab != .claude {
                 Button { Settings.shared.lastTab = .claude } label: {
                     // Loud until the user has seen it once, then only a quiet reminder.
-                    HStack(spacing: 5) { Circle().fill(claude.known.contains(Claude.key(l)) ? Theme.secondary : l.percent >= 90 ? Theme.danger : Theme.warn).frame(width: 6, height: 6); Text("\(l.name) %\(l.percent)") }
+                    HStack(spacing: 5) { Circle().fill(claude.known.contains(Claude.key(l)) ? Theme.secondary : l.percent >= 90 ? Theme.danger : Theme.warn).frame(width: 6, height: 6); Text(L("\(l.name) %\(l.percent)")) }
                         .foregroundStyle(Theme.secondary).frame(maxHeight: .infinity).contentShape(Rectangle())
                 }
-                .buttonStyle(.press).help("Claude kullanım limiti. Ayrıntıyı aç")
+                .buttonStyle(.press).help(L("Claude kullanım limiti. Ayrıntıyı aç"))
             }
-            if !settings.toured { IconButton(icon: "gearshape", label: "Ayarlar") { model.close(); SettingsWindow.show() } }
+            if !settings.toured { IconButton(icon: "gearshape", label: L("Ayarlar")) { model.close(); SettingsWindow.show() } }
         }
         .font(.callout.weight(.medium))
         .monospacedDigit()
@@ -573,22 +573,22 @@ private struct Header: View {
     /// At most one thing that wants a click: the permission first, because things do not work without it.
     @ViewBuilder private var notice: some View {
         if guardian.safe {
-            chip("shield.lefthalf.filled", "Güvenli açılış", Theme.warn) { model.close(); SettingsWindow.show(.general) }
-                .help("Çentuğum iki kez üst üste açılamadı. Bazı özellikler kapalı, ayrıntı Ayarlar'da")
+            chip("shield.lefthalf.filled", L("Güvenli açılış"), Theme.warn) { model.close(); SettingsWindow.show(.general) }
+                .help(L("Çentuğum iki kez üst üste açılamadı. Bazı özellikler kapalı, ayrıntı Ayarlar'da"))
         } else if crash.file != nil {
             HStack(spacing: 2) {
-                chip("exclamationmark.bubble.fill", "Çökme raporunu kopyala", Theme.warn) { crash.copy() }.help("Çentuğum beklenmedik şekilde kapanmıştı. Raporu geliştiriciye gönderebilirsin")
-                IconButton(icon: "xmark", label: "Raporu yok say", size: 22, glyph: 9) { crash.dismiss() }
+                chip("exclamationmark.bubble.fill", L("Çökme raporunu kopyala"), Theme.warn) { crash.copy() }.help(L("Çentuğum beklenmedik şekilde kapanmıştı. Raporu geliştiriciye gönderebilirsin"))
+                IconButton(icon: "xmark", label: L("Raporu yok say"), size: 22, glyph: 9) { crash.dismiss() }
             }
         } else if permission.lost && !permission.waiting {
-            chip("hand.raised.fill", "İzni yenile", Theme.warn) { model.close(); permission.request(open: true) }
-                .help("macOS, güncellemeden sonra Erişilebilirlik iznini yeniden istiyor")
+            chip("hand.raised.fill", L("İzni yenile"), Theme.warn) { model.close(); permission.request(open: true) }
+                .help(L("macOS, güncellemeden sonra Erişilebilirlik iznini yeniden istiyor"))
         } else {
             switch updates.state {
-            case .available(let r): chip("arrow.down.circle.fill", "\(r.version) sürümünü kur", .blue) { updates.install() }.help("İndirir, kurar ve Çentuğum'u yeniden açar")
-            case .downloading(_, let p): Text("İndiriliyor %\(Int(p * 100))").foregroundStyle(Theme.secondary)
-            case .installing: Text("Kuruluyor").foregroundStyle(Theme.secondary)
-            case .failed: chip("exclamationmark.triangle.fill", "Güncellenemedi", Theme.warn) { model.close(); SettingsWindow.show(.general) }
+            case .available(let r): chip("arrow.down.circle.fill", L("\(r.version) sürümünü kur"), .blue) { updates.install() }.help(L("İndirir, kurar ve Çentuğum'u yeniden açar"))
+            case .downloading(_, let p): Text(L("İndiriliyor %\(Int(p * 100))")).foregroundStyle(Theme.secondary)
+            case .installing: Text(L("Kuruluyor")).foregroundStyle(Theme.secondary)
+            case .failed: chip("exclamationmark.triangle.fill", L("Güncellenemedi"), Theme.warn) { model.close(); SettingsWindow.show(.general) }
             default: EmptyView()
             }
         }
@@ -607,10 +607,10 @@ private struct Tools: View {
     @ObservedObject var model: NotchModel
     var body: some View {
         HStack(spacing: 0) {
-            IconButton(icon: "magnifyingglass", label: "Ara (⌃⌥F)", active: model.adding == .search, size: 27) { model.adding = model.adding == .search ? nil : .search }
-            IconButton(icon: "square.and.pencil", label: "Hızlı not (⌃⌥K)", active: model.adding == .note, size: 27) { model.adding = model.adding == .note ? nil : .note }
-            IconButton(icon: model.pinned ? "pin.fill" : "pin", label: model.pinned ? "Sabitlemeyi kaldır" : "Açık tut", active: model.pinned, size: 27) { model.pinned.toggle() }
-            IconButton(icon: "gearshape", label: "Ayarlar (⌘,)", size: 27) { model.close(); SettingsWindow.show() }
+            IconButton(icon: "magnifyingglass", label: L("Ara (⌃⌥F)"), active: model.adding == .search, size: 27) { model.adding = model.adding == .search ? nil : .search }
+            IconButton(icon: "square.and.pencil", label: L("Hızlı not (⌃⌥K)"), active: model.adding == .note, size: 27) { model.adding = model.adding == .note ? nil : .note }
+            IconButton(icon: model.pinned ? "pin.fill" : "pin", label: model.pinned ? L("Sabitlemeyi kaldır") : L("Açık tut"), active: model.pinned, size: 27) { model.pinned.toggle() }
+            IconButton(icon: "gearshape", label: L("Ayarlar (⌘,)"), size: 27) { model.close(); SettingsWindow.show() }
         }
     }
 }
@@ -648,12 +648,12 @@ private struct TabBar: View {
                 .onDrop(of: [.fileURL, .url], delegate: SpringTab(over: $over, tab: t))
                 .accessibilityAddTraits(t == selected ? .isSelected : [])
                 .contextMenu {
-                    Button("Sola Taşı") { move(t, -1) }.disabled(i == 0)
-                    Button("Sağa Taşı") { move(t, 1) }.disabled(i == settings.visibleTabs.count - 1)
-                    Button("Sekmeyi Gizle") { if let k = settings.tabs.firstIndex(where: { $0.tab == t }) { settings.tabs[k].visible = false } }
+                    Button(L("Sola Taşı")) { move(t, -1) }.disabled(i == 0)
+                    Button(L("Sağa Taşı")) { move(t, 1) }.disabled(i == settings.visibleTabs.count - 1)
+                    Button(L("Sekmeyi Gizle")) { if let k = settings.tabs.firstIndex(where: { $0.tab == t }) { settings.tabs[k].visible = false } }
                         .disabled(settings.visibleTabs.count == 1)
                     Divider()
-                    Button("Sekmeleri Düzenle…") { Notches.shared.closeAll(); SettingsWindow.show(.tabs) }
+                    Button(L("Sekmeleri Düzenle…")) { Notches.shared.closeAll(); SettingsWindow.show(.tabs) }
                 }
             }
         }
@@ -825,7 +825,7 @@ struct BarSlider: View {
         .allowsHitTesting(enabled)
         .accessibilityElement()
         .accessibilityLabel(label)
-        .accessibilityValue(spoken ?? "yüzde \(Int(value * 100))")
+        .accessibilityValue(spoken ?? L("yüzde \(Int(value * 100))"))
         .accessibilityAdjustableAction { d in
             let n = min(1, max(0, value + (d == .increment ? 0.05 : -0.05)))
             onChange(n); onEnd?(n)

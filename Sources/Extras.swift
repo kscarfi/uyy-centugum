@@ -22,7 +22,7 @@ final class Recorder: ObservableObject {
     }
     static func name(_ now: Date) -> String {
         let c = Calendar.current.dateComponents([.year, .month, .day, .hour, .minute, .second], from: now)
-        return "Ekran Kaydı " + String(format: "%04d-%02d-%02d %02d.%02d.%02d", c.year!, c.month!, c.day!, c.hour!, c.minute!, c.second!) + ".mov"
+        return L("Ekran Kaydı ") + String(format: "%04d-%02d-%02d %02d.%02d.%02d", c.year!, c.month!, c.day!, c.hour!, c.minute!, c.second!) + ".mov"
     }
 
     func toggle(display: CGDirectDisplayID?) { on ? stop() : start(display: display) }
@@ -32,7 +32,7 @@ final class Recorder: ObservableObject {
             // macOS asks the first time. After a no, only System Settings can change it.
             if !CGRequestScreenCaptureAccess(), UserDefaults.standard.bool(forKey: "askedRecording") { NSWorkspace.shared.open(URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_ScreenCapture")!) }
             UserDefaults.standard.set(true, forKey: "askedRecording")
-            Activities.shared.show(.message(icon: "record.circle", text: "Kayıt için Ekran Kaydı iznini aç"), for: 5)
+            Activities.shared.show(.message(icon: "record.circle", text: L("Kayıt için Ekran Kaydı iznini aç")), for: 5)
             return
         }
         let u = Self.folder.appendingPathComponent(Self.name(.now)), p = Process(), i = Pipe()
@@ -41,7 +41,7 @@ final class Recorder: ObservableObject {
         p.standardInput = i // the tool stops when it reads something, so this stays open
         p.standardOutput = FileHandle.nullDevice; p.standardError = FileHandle.nullDevice
         p.terminationHandler = { [weak self] _ in DispatchQueue.main.async { self?.ended(u) } }
-        do { try p.run() } catch { Activities.shared.show(.message(icon: "exclamationmark.triangle.fill", text: "Ekran kaydı başlatılamadı"), for: 3); return }
+        do { try p.run() } catch { Activities.shared.show(.message(icon: "exclamationmark.triangle.fill", text: L("Ekran kaydı başlatılamadı")), for: 3); return }
         process = p; input = i; file = u; since = .now
         Haptic.tap()
     }
@@ -53,12 +53,12 @@ final class Recorder: ObservableObject {
     private func ended(_ u: URL) {
         guard file == u else { return }
         process = nil; input = nil; file = nil; since = nil
-        guard FileManager.default.fileExists(atPath: u.path) else { Activities.shared.show(.message(icon: "exclamationmark.triangle.fill", text: "Ekran kaydı kaydedilemedi"), for: 4); return }
+        guard FileManager.default.fileExists(atPath: u.path) else { Activities.shared.show(.message(icon: "exclamationmark.triangle.fill", text: L("Ekran kaydı kaydedilemedi")), for: 4); return }
         Shots.shared.know(u.path)
         if Settings.shared.visibleTabs.contains(.shelf) {
             Shelf.shared.add([u])
-            Activities.shared.show(.message(icon: "record.circle", text: "Kayıt Rafta ve Filmler'de"), for: 5, tab: .shelf)
-        } else { Activities.shared.show(.message(icon: "record.circle", text: "Kayıt Filmler klasöründe"), for: 4) }
+            Activities.shared.show(.message(icon: "record.circle", text: L("Kayıt Rafta ve Filmler'de")), for: 5, tab: .shelf)
+        } else { Activities.shared.show(.message(icon: "record.circle", text: L("Kayıt Filmler klasöründe")), for: 4) }
     }
     #if DEV
     func sample(_ d: Date?) { since = d }
@@ -177,20 +177,20 @@ struct MirrorPane: View {
     @ObservedObject private var agenda = Agenda.shared
     var body: some View {
         VStack(spacing: 8) {
-            PaneHeader(title: "Ayna", model: model) {
+            PaneHeader(title: L("Ayna"), model: model) {
                 if mirror.cameras.count > 1 {
-                    Menu { ForEach(mirror.cameras, id: \.uniqueID) { c in Button { mirror.use(c.uniqueID) } label: { if c.uniqueID == mirror.camera { Label(c.localizedName, systemImage: "checkmark") } else { Text(c.localizedName) } } } } label: { Text("Kamera") }
+                    Menu { ForEach(mirror.cameras, id: \.uniqueID) { c in Button { mirror.use(c.uniqueID) } label: { if c.uniqueID == mirror.camera { Label(c.localizedName, systemImage: "checkmark") } else { Text(c.localizedName) } } } } label: { Text(L("Kamera")) }
                         .menuStyle(.borderlessButton).fixedSize()
                 }
-                if let e = agenda.next, let u = e.join, e.start.timeIntervalSinceNow < 900 { Button("Toplantıya Katıl") { NSWorkspace.shared.open(u); model.adding = nil; model.dismiss() }.buttonStyle(PillButton(prominent: true)) }
+                if let e = agenda.next, let u = e.join, e.start.timeIntervalSinceNow < 900 { Button(L("Toplantıya Katıl")) { NSWorkspace.shared.open(u); model.adding = nil; model.dismiss() }.buttonStyle(PillButton(prominent: true)) }
             }
             ZStack {
                 RoundedRectangle(cornerRadius: Theme.radius, style: .continuous).fill(Theme.card)
                 switch mirror.state {
-                case .on: CameraView(session: mirror.session).clipShape(RoundedRectangle(cornerRadius: Theme.radius, style: .continuous)).accessibilityLabel("Kamera görüntün")
+                case .on: CameraView(session: mirror.session).clipShape(RoundedRectangle(cornerRadius: Theme.radius, style: .continuous)).accessibilityLabel(L("Kamera görüntün"))
                 case .off, .asking: ProgressView().controlSize(.small)
-                case .denied: Empty(icon: "video.slash", title: "Kamera izni kapalı", detail: "Görüntü yalnızca burada gösterilir, kaydedilmez.") { Button("Ayarları Aç") { NSWorkspace.shared.open(URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Camera")!); model.adding = nil; model.dismiss() }.buttonStyle(PillButton(prominent: true)) }
-                case .none: Empty(icon: "video.slash", title: "Kamera bulunamadı", detail: "Bir kamera bağlayıp tekrar dene.")
+                case .denied: Empty(icon: "video.slash", title: L("Kamera izni kapalı"), detail: L("Görüntü yalnızca burada gösterilir, kaydedilmez.")) { Button(L("Ayarları Aç")) { NSWorkspace.shared.open(URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Camera")!); model.adding = nil; model.dismiss() }.buttonStyle(PillButton(prominent: true)) }
+                case .none: Empty(icon: "video.slash", title: L("Kamera bulunamadı"), detail: L("Bir kamera bağlayıp tekrar dene."))
                 }
             }
             .frame(width: mirror.state == .on ? 320 : nil).frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -238,12 +238,12 @@ final class MenuIcon: NSObject {
         i.button?.image = NSImage(systemSymbolName: "rectangle.topthird.inset.filled", accessibilityDescription: "Uyy Çentuğum!")
         i.button?.toolTip = "Uyy Çentuğum!"
         let m = NSMenu()
-        for (t, a) in [("Paneli Aç", #selector(panel)), ("Ara…", #selector(find)), ("Pano Geçmişi", #selector(clips)), ("Hızlı Not…", #selector(note))] { m.addItem(withTitle: t, action: a, keyEquivalent: "").target = self }
+        for (t, a) in [(L("Paneli Aç"), #selector(panel)), (L("Ara…"), #selector(find)), (L("Pano Geçmişi"), #selector(clips)), (L("Hızlı Not…"), #selector(note))] { m.addItem(withTitle: t, action: a, keyEquivalent: "").target = self }
         m.addItem(.separator())
-        m.addItem(withTitle: "Güncellemeleri Denetle…", action: #selector(updates), keyEquivalent: "").target = self
-        m.addItem(withTitle: "Ayarlar…", action: #selector(settings), keyEquivalent: "").target = self
+        m.addItem(withTitle: L("Güncellemeleri Denetle…"), action: #selector(updates), keyEquivalent: "").target = self
+        m.addItem(withTitle: L("Ayarlar…"), action: #selector(settings), keyEquivalent: "").target = self
         m.addItem(.separator())
-        m.addItem(withTitle: "Çentuğum'dan Çık", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "")
+        m.addItem(withTitle: L("Çentuğum'dan Çık"), action: #selector(NSApplication.terminate(_:)), keyEquivalent: "")
         i.menu = m
         item = i
     }
@@ -264,13 +264,13 @@ struct DropTargets: View {
     @ObservedObject var model: NotchModel
     var body: some View {
         HStack(spacing: 10) {
-            Target(icon: "tray.and.arrow.down.fill", title: "Rafa koy", detail: "Sonra istediğin yere sürükle") { model.receiving = false; return DragFiles.drop(at: nil) }
-            Target(icon: "dot.radiowaves.left.and.right", title: "AirDrop", detail: "Yakındaki bir aygıta gönder") {
+            Target(icon: "tray.and.arrow.down.fill", title: L("Rafa koy"), detail: L("Sonra istediğin yere sürükle")) { model.receiving = false; return DragFiles.drop(at: nil) }
+            Target(icon: "dot.radiowaves.left.and.right", title: "AirDrop", detail: L("Yakındaki bir aygıta gönder")) {
                 let f = DragFiles.current(); model.close()
                 DispatchQueue.main.asyncAfter(deadline: .now() + 0.2) { Shelf.shared.airDrop(f) }
                 return !f.isEmpty
             }
-            Target(icon: Brand.claude.rawValue, title: "Claude'a sor", detail: "Yeni sohbet açılır, ⌘V ile eklersin") {
+            Target(icon: Brand.claude.rawValue, title: L("Claude'a sor"), detail: L("Yeni sohbet açılır, ⌘V ile eklersin")) {
                 let f = DragFiles.current(); model.close()
                 Claude.shared.ask(about: f)
                 return !f.isEmpty
@@ -306,12 +306,12 @@ enum TextChange: String, CaseIterable, Identifiable {
     var id: String { rawValue }
     var name: String {
         switch self {
-        case .plain: "Biçimsiz"
-        case .upper: "BÜYÜK HARF"
-        case .lower: "küçük harf"
-        case .title: "İlk Harfler Büyük"
-        case .trim: "Fazla boşlukları temizle"
-        case .line: "Tek satır yap"
+        case .plain: L("Biçimsiz")
+        case .upper: L("BÜYÜK HARF")
+        case .lower: L("küçük harf")
+        case .title: L("İlk Harfler Büyük")
+        case .trim: L("Fazla boşlukları temizle")
+        case .line: L("Tek satır yap")
         }
     }
     /// Turkish letters decide how i and ı change.

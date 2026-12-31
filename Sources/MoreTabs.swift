@@ -22,20 +22,20 @@ struct TodayTab: View {
             .fixedSize()
             switch agenda.access {
             case .granted where agenda.items.isEmpty:
-                note("Bugün etkinlik yok", nil)
+                note(L("Bugün etkinlik yok"), nil)
             case .granted:
                 ScrollView {
                     VStack(alignment: .leading, spacing: 6) {
                         // What is next comes first; what is over is only counted.
                         ForEach(agenda.upcoming) { EventRow(item: $0, next: $0 == agenda.next, model: model) }
-                        if agenda.finished > 0 { Text(agenda.upcoming.isEmpty ? "Bugünkü etkinlikler bitti" : "\(agenda.finished) etkinlik bitti").font(.callout).foregroundStyle(Theme.secondary).padding(.top, 2) }
+                        if agenda.finished > 0 { Text(agenda.upcoming.isEmpty ? L("Bugünkü etkinlikler bitti") : L("\(agenda.finished) etkinlik bitti")).font(.callout).foregroundStyle(Theme.secondary).padding(.top, 2) }
                     }
                     .frame(maxWidth: .infinity, alignment: .leading).padding(.bottom, 14)
                 }
                 .modifier(FadingScroll())
             case .unknown, .denied:
-                note("Etkinliklerin burada görünsün", agenda.access == .denied ? "Takvim izni kapalı." : "Toplantılara buradan katılabilirsin.") {
-                    Button(agenda.access == .denied ? "Ayarları Aç" : "Takvimi Bağla") { agenda.connect() }.buttonStyle(PillButton(prominent: true))
+                note(L("Etkinliklerin burada görünsün"), agenda.access == .denied ? L("Takvim izni kapalı.") : L("Toplantılara buradan katılabilirsin.")) {
+                    Button(agenda.access == .denied ? L("Ayarları Aç") : L("Takvimi Bağla")) { agenda.connect() }.buttonStyle(PillButton(prominent: true))
                 }
             }
         }
@@ -64,7 +64,7 @@ struct TodayTab: View {
                 }
                 Spacer(minLength: 4)
                 if let u = item.join, item.end > .now {
-                    Button("Katıl") { NSWorkspace.shared.open(u); model.dismiss() }.buttonStyle(PillButton(prominent: item.start.timeIntervalSinceNow < 900))
+                    Button(L("Katıl")) { NSWorkspace.shared.open(u); model.dismiss() }.buttonStyle(PillButton(prominent: item.start.timeIntervalSinceNow < 900))
                 }
             }
             .frame(height: 34).contentShape(Rectangle())
@@ -73,11 +73,11 @@ struct TodayTab: View {
             .accessibilityElement(children: .combine)
         }
         private var when: String {
-            if item.allDay { return "Tüm gün" }
+            if item.allDay { return L("Tüm gün") }
             let t = "\(item.start.formatted(date: .omitted, time: .shortened)) - \(item.end.formatted(date: .omitted, time: .shortened))"
             guard next else { return t }
             let m = Int((item.start.timeIntervalSinceNow / 60).rounded(.up))
-            return m <= 0 ? "Şimdi · \(t)" : m < 60 ? "\(m) dk sonra · \(t)" : t
+            return m <= 0 ? L("Şimdi · \(t)") : m < 60 ? L("\(m) dk sonra · \(t)") : t
         }
     }
 }
@@ -97,20 +97,20 @@ private struct TimerCard: View {
     private var presets: some View {
         HStack(spacing: 6) {
             Image(systemName: "timer").font(.system(size: 13, weight: .semibold)).foregroundStyle(.orange)
-            Text("Zamanlayıcı").font(.callout.weight(.semibold)).lineLimit(1)
+            Text(L("Zamanlayıcı")).font(.callout.weight(.semibold)).lineLimit(1)
             Spacer(minLength: 8)
             if custom == nil {
                 ForEach([5, 10, 15, 25, 45], id: \.self) { m in
-                    Button { c.start(Double(m) * 60) } label: { chip("\(m) dk") }.buttonStyle(.press).accessibilityLabel("\(m) dakikalık zamanlayıcı başlat")
+                    Button { c.start(Double(m) * 60) } label: { chip(L("\(m) dk")) }.buttonStyle(.press).accessibilityLabel(L("\(m) dakikalık zamanlayıcı başlat"))
                 }
-                Button { custom = ""; typing = true } label: { chip("Özel") }.buttonStyle(.press).help("Dakikayı kendin yaz")
+                Button { custom = ""; typing = true } label: { chip(L("Özel")) }.buttonStyle(.press).help(L("Dakikayı kendin yaz"))
             } else {
                 TextField("", text: Binding(get: { custom ?? "" }, set: { custom = String($0.filter(\.isNumber).prefix(3)) }))
-                    .textFieldStyle(.plain).multilineTextAlignment(.trailing).focused($typing).frame(width: 40).onSubmit(startCustom).accessibilityLabel("Dakika")
+                    .textFieldStyle(.plain).multilineTextAlignment(.trailing).focused($typing).frame(width: 40).onSubmit(startCustom).accessibilityLabel(L("Dakika"))
                     .padding(.horizontal, 10).frame(height: 28).background(Capsule().fill(Theme.card))
-                Text("dk").font(.callout).foregroundStyle(Theme.secondary)
-                Button("Vazgeç") { custom = nil }.buttonStyle(PillButton())
-                Button("Başlat") { startCustom() }.buttonStyle(PillButton(prominent: true)).disabled((Int(custom ?? "") ?? 0) == 0)
+                Text(L("dk")).font(.callout).foregroundStyle(Theme.secondary)
+                Button(L("Vazgeç")) { custom = nil }.buttonStyle(PillButton())
+                Button(L("Başlat")) { startCustom() }.buttonStyle(PillButton(prominent: true)).disabled((Int(custom ?? "") ?? 0) == 0)
             }
         }
         .padding(.leading, 14).padding(.trailing, 8)
@@ -132,12 +132,12 @@ private struct TimerCard: View {
                     Text(clock(c.left(at: ctx.date).rounded(.up))).font(.system(size: 20, weight: .medium, design: .rounded)).monospacedDigit()
                         .contentTransition(.numericText(countsDown: true)).animation(reduceMotion ? nil : .snappy, value: ctx.date)
                 }
-                .accessibilityElement().accessibilityLabel("Kalan süre").accessibilityValue(clock(c.left(at: ctx.date)))
+                .accessibilityElement().accessibilityLabel(L("Kalan süre")).accessibilityValue(clock(c.left(at: ctx.date)))
             }
             Spacer(minLength: 0)
-            Button("+5 dk") { c.add(300) }.buttonStyle(PillButton())
-            IconButton(icon: c.running ? "pause.fill" : "play.fill", label: c.running ? "Duraklat" : "Sürdür", active: true, size: 28, glyph: 12) { c.running ? c.pause() : c.resume() }
-            IconButton(icon: "xmark", label: "İptal et", active: true, size: 28, glyph: 11) { c.cancel() }
+            Button(L("+5 dk")) { c.add(300) }.buttonStyle(PillButton())
+            IconButton(icon: c.running ? "pause.fill" : "play.fill", label: c.running ? L("Duraklat") : L("Sürdür"), active: true, size: 28, glyph: 12) { c.running ? c.pause() : c.resume() }
+            IconButton(icon: "xmark", label: L("İptal et"), active: true, size: 28, glyph: 11) { c.cancel() }
         }
         .padding(.leading, 14).padding(.trailing, 8)
     }
@@ -154,13 +154,13 @@ struct ShelfTab: View {
     var body: some View {
         VStack(spacing: 10) {
             HStack(spacing: 8) {
-                Choice(options: [(shelf.files.isEmpty ? "Raf" : "Raf \(shelf.files.count)", false), ("İndirilenler", true)], value: $showDownloads).padding(2).background(Capsule().fill(Theme.card))
+                Choice(options: [(shelf.files.isEmpty ? L("Raf") : L("Raf \(shelf.files.count)"), false), (L("İndirilenler"), true)], value: $showDownloads).padding(2).background(Capsule().fill(Theme.card))
                 Spacer()
                 if showDownloads {
-                    if downloads.state == .ready { Button("Klasörü Aç") { NSWorkspace.shared.open(Downloads.folder); model.dismiss() }.buttonStyle(PillButton()) }
+                    if downloads.state == .ready { Button(L("Klasörü Aç")) { NSWorkspace.shared.open(Downloads.folder); model.dismiss() }.buttonStyle(PillButton()) }
                 } else if !shelf.files.isEmpty {
                     Button { shelf.airDrop(shelf.files); model.dismiss() } label: { HStack(spacing: 5) { if let i = NSSharingService(named: .sendViaAirDrop)?.image { Image(nsImage: i).resizable().frame(width: 16, height: 16) }; Text("AirDrop") } }.buttonStyle(PillButton())
-                    Button("Rafı Boşalt") { shelf.clear() }.buttonStyle(PillButton()).help("Dosyalar silinmez, yalnızca raftan kalkar")
+                    Button(L("Rafı Boşalt")) { shelf.clear() }.buttonStyle(PillButton()).help(L("Dosyalar silinmez, yalnızca raftan kalkar"))
                 }
             }
             .frame(height: 28)
@@ -178,7 +178,7 @@ struct ShelfTab: View {
     @ViewBuilder private var parked: some View {
         if shelf.files.isEmpty {
             // Leaves at once: fading out behind the files, it could get stuck there.
-            Empty(icon: "tray.and.arrow.down", title: targeted ? "Bırak, dursun" : "Dosyaları buraya bırak", detail: "Dosyayı çentiğe sürükle, pencere değiştir, sonra istediğin yere geri sürükle.\nAsılları yerinde kalır.")
+            Empty(icon: "tray.and.arrow.down", title: targeted ? L("Bırak, dursun") : L("Dosyaları buraya bırak"), detail: L("Dosyayı çentiğe sürükle, pencere değiştir, sonra istediğin yere geri sürükle.\nAsılları yerinde kalır."))
                 .overlay(RoundedRectangle(cornerRadius: Theme.radius, style: .continuous).strokeBorder(style: .init(lineWidth: 1.5, dash: [6, 5])).foregroundStyle(targeted ? Color.accentColor : .white.opacity(0.22)))
                 .transition(.asymmetric(insertion: .opacity, removal: .identity))
         } else {
@@ -188,11 +188,11 @@ struct ShelfTab: View {
     @ViewBuilder private var recent: some View {
         switch downloads.state {
         case .unasked:
-            Empty(icon: "arrow.down.circle", title: "Son indirdiklerin elinin altında", detail: "İnen dosyayı klasör açmadan sürükleyip bırakırsın.\nmacOS, İndirilenler klasörü için bir kez izin ister.") { Button("Göster") { downloads.connect() }.buttonStyle(PillButton(prominent: true)) }
+            Empty(icon: "arrow.down.circle", title: L("Son indirdiklerin elinin altında"), detail: L("İnen dosyayı klasör açmadan sürükleyip bırakırsın.\nmacOS, İndirilenler klasörü için bir kez izin ister.")) { Button(L("Göster")) { downloads.connect() }.buttonStyle(PillButton(prominent: true)) }
         case .denied:
-            Empty(icon: "hand.raised", title: "İndirilenler klasörü kapalı", detail: "Dosyalar ve Klasörler'de Uyy Çentuğum! için İndirilenler'i aç.") { Button("Ayarları Aç") { Downloads.openPermission(); model.dismiss() }.buttonStyle(PillButton(prominent: true)) }
+            Empty(icon: "hand.raised", title: L("İndirilenler klasörü kapalı"), detail: L("Dosyalar ve Klasörler'de Uyy Çentuğum! için İndirilenler'i aç.")) { Button(L("Ayarları Aç")) { Downloads.openPermission(); model.dismiss() }.buttonStyle(PillButton(prominent: true)) }
         case .ready:
-            if downloads.files.isEmpty { Empty(icon: "arrow.down.circle", title: "İndirilenler boş", detail: "Yeni inen dosyalar burada belirir.") } else { row(downloads.files, true) }
+            if downloads.files.isEmpty { Empty(icon: "arrow.down.circle", title: L("İndirilenler boş"), detail: L("Yeni inen dosyalar burada belirir.")) } else { row(downloads.files, true) }
         }
     }
     private func row(_ files: [URL], _ download: Bool) -> some View {
@@ -220,23 +220,23 @@ private struct ShelfItem: View {
             .background(RoundedRectangle(cornerRadius: Theme.radius, style: .continuous).fill(hover ? Theme.cardHover : Theme.card)).contentShape(Rectangle())
         }
         .buttonStyle(.press)
-        .overlay(alignment: .topTrailing) { if hover { IconButton(icon: download ? "tray.and.arrow.down" : "xmark", label: download ? "Rafa koy" : "Raftan kaldır", active: true, size: 24, glyph: 10) { act() }.background(Circle().fill(.black.opacity(0.7))).padding(5) } }
+        .overlay(alignment: .topTrailing) { if hover { IconButton(icon: download ? "tray.and.arrow.down" : "xmark", label: download ? L("Rafa koy") : L("Raftan kaldır"), active: true, size: 24, glyph: 10) { act() }.background(Circle().fill(.black.opacity(0.7))).padding(5) } }
         .onHover { hover = $0 }
         .animation(Motion.quick, value: hover)
         .onDrag { NSItemProvider(contentsOf: url) ?? NSItemProvider() }
         .help(url.path)
-        .accessibilityAction(named: download ? "Rafa koy" : "Raftan kaldır") { act() }
+        .accessibilityAction(named: download ? L("Rafa koy") : L("Raftan kaldır")) { act() }
         .contextMenu {
-            Button("Aç") { NSWorkspace.shared.open(url); model.dismiss() }
-            Button("Finder'da Göster") { NSWorkspace.shared.activateFileViewerSelecting([url]); model.dismiss() }
-            Button("AirDrop ile Gönder") { shelf.airDrop([url]); model.dismiss() }
-            Button("Kopyala") { NSPasteboard.general.clearContents(); NSPasteboard.general.writeObjects([url as NSURL]) }
+            Button(L("Aç")) { NSWorkspace.shared.open(url); model.dismiss() }
+            Button(L("Finder'da Göster")) { NSWorkspace.shared.activateFileViewerSelecting([url]); model.dismiss() }
+            Button(L("AirDrop ile Gönder")) { shelf.airDrop([url]); model.dismiss() }
+            Button(L("Kopyala")) { NSPasteboard.general.clearContents(); NSPasteboard.general.writeObjects([url as NSURL]) }
             Divider()
-            Button(download ? "Rafa Koy" : "Raftan Kaldır") { act() }
+            Button(download ? L("Rafa Koy") : L("Raftan Kaldır")) { act() }
         }
         .onAppear { shelf.loadThumb(url) }
     }
     private func act() {
-        if download { shelf.add([url]); Haptic.tap(); Activities.shared.show(.message(icon: "tray.and.arrow.down.fill", text: "Rafa eklendi"), for: 1.4) } else { shelf.remove(url) }
+        if download { shelf.add([url]); Haptic.tap(); Activities.shared.show(.message(icon: "tray.and.arrow.down.fill", text: L("Rafa eklendi")), for: 1.4) } else { shelf.remove(url) }
     }
 }

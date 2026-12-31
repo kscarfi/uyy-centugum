@@ -555,8 +555,8 @@ final class Notches {
         o.directoryURL = URL(fileURLWithPath: "/Applications")
         o.allowedContentTypes = [.applicationBundle]
         o.allowsMultipleSelection = multiple
-        o.prompt = multiple ? "Ekle" : "Seç"
-        o.message = multiple ? "Eklenecek uygulamaları seç" : "Yerine geçecek uygulamayı seç"
+        o.prompt = multiple ? L("Ekle") : L("Seç")
+        o.message = multiple ? L("Eklenecek uygulamaları seç") : L("Yerine geçecek uygulamayı seç")
         o.level = NSWindow.Level(rawValue: NSWindow.Level.mainMenu.rawValue + 4)
         modal = true
         NSApp.activate(ignoringOtherApps: true)

@@ -14,7 +14,7 @@ final class Devices {
         var battery: Int?
         /// Said instead of "bağlandı" when that would not fit.
         var note: String?
-        var words: String { note ?? (on ? "bağlandı" : "bağlantısı kesildi") }
+        var words: String { note ?? (on ? L("bağlandı") : L("bağlantısı kesildi")) }
     }
 
     // MARK: What is worth saying
@@ -32,7 +32,7 @@ final class Devices {
         return [true, false].flatMap { on -> [News] in
             let g = out.filter { $0.on == on }
             guard g.count > 2 else { return g }
-            return [News(icon: g[0].icon, name: g[0].name, on: on, note: "ve \(g.count - 1) aygıt daha \(on ? "bağlandı" : "ayrıldı")")]
+            return [News(icon: g[0].icon, name: g[0].name, on: on, note: L("ve \(g.count - 1) aygıt daha \(on ? L("bağlandı") : L("ayrıldı"))"))]
         }
     }
     /// A loose cable or a mouse that keeps dozing off would never stop talking.
@@ -148,7 +148,7 @@ final class Devices {
             services[id] = key
             guard inputs[key] == nil else { continue }
             let level = (IORegistryEntrySearchCFProperty(s, kIOServicePlane, "BatteryPercent" as CFString, nil, IOOptionBits(kIORegistryIterateRecursively)) as? NSNumber)?.intValue
-            let n = News(icon: icon, name: product == "USB Receiver" ? "USB alıcısı" : product, on: true, battery: level)
+            let n = News(icon: icon, name: product == "USB Receiver" ? L("USB alıcısı") : product, on: true, battery: level)
             inputs[key] = n
             if settled, Settings.shared.deviceNews { report(n) }
         }
@@ -203,11 +203,11 @@ final class Devices {
             guard let u = n.userInfo?[NSWorkspace.volumeURLUserInfoKey] as? URL, Self.real(u) else { return }
             let name = n.userInfo?[NSWorkspace.localizedVolumeNameUserInfoKey] as? String ?? u.lastPathComponent
             disks[u.path] = name
-            if Settings.shared.diskNews { report(News(icon: "externaldrive.fill", name: name, on: true, note: "takıldı")) }
+            if Settings.shared.diskNews { report(News(icon: "externaldrive.fill", name: name, on: true, note: L("takıldı"))) }
         }
         ws.addObserver(forName: NSWorkspace.didUnmountNotification, object: nil, queue: .main) { [self] n in
             guard let u = n.userInfo?[NSWorkspace.volumeURLUserInfoKey] as? URL, let name = disks.removeValue(forKey: u.path) else { return }
-            if Settings.shared.diskNews { report(News(icon: "externaldrive.fill", name: name, on: false, note: "çıkarıldı")) }
+            if Settings.shared.diskNews { report(News(icon: "externaldrive.fill", name: name, on: false, note: L("çıkarıldı"))) }
         }
     }
 
@@ -226,7 +226,7 @@ final class Devices {
             // Switching networks drops the line for a moment. Only a real gap is told.
             let w = DispatchWorkItem { [weak self] in
                 self?.online = now
-                if Settings.shared.netNews { self?.report(News(icon: now ? "wifi" : "wifi.slash", name: "İnternet", on: now, note: now ? "geri geldi" : "bağlantısı kesildi")) }
+                if Settings.shared.netNews { self?.report(News(icon: now ? "wifi" : "wifi.slash", name: L("İnternet"), on: now, note: now ? L("geri geldi") : L("bağlantısı kesildi"))) }
             }
             self.netCheck = w
             DispatchQueue.main.asyncAfter(deadline: .now() + (now ? 1 : 3), execute: w)

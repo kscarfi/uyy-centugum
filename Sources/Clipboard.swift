@@ -20,8 +20,8 @@ struct Clip: Identifiable, Codable, Equatable {
 
     var label: String {
         switch kind {
-        case .image: "Görsel" + (pixels.map { ", \($0)" } ?? "")
-        case .files: paths.count == 1 ? (paths[0] as NSString).lastPathComponent : "\(paths.count) dosya"
+        case .image: L("Görsel") + (pixels.map { ", \($0)" } ?? "")
+        case .files: paths.count == 1 ? (paths[0] as NSString).lastPathComponent : L("\(paths.count) dosya")
         default: text
         }
     }
@@ -37,7 +37,7 @@ final class Clipboard: ObservableObject {
         case kind(Clip.Kind), app(String)
         var title: String {
             switch self {
-            case .kind(let k): switch k { case .text: "Metinler"; case .link: "Bağlantılar"; case .color: "Renkler"; case .image: "Görseller"; case .files: "Dosyalar" }
+            case .kind(let k): switch k { case .text: L("Metinler"); case .link: L("Bağlantılar"); case .color: L("Renkler"); case .image: L("Görseller"); case .files: L("Dosyalar") }
             case .app(let id): NSWorkspace.shared.urlForApplication(withBundleIdentifier: id).map { Dock.fileName($0.path) } ?? id
             }
         }
@@ -204,7 +204,7 @@ final class Clipboard: ObservableObject {
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.18) { Self.paste() }
         } else {
             model.dismiss()
-            if !model.open { Activities.shared.show(.message(icon: "checkmark.circle.fill", text: "Kopyalandı"), for: 1.2) }
+            if !model.open { Activities.shared.show(.message(icon: "checkmark.circle.fill", text: L("Kopyalandı")), for: 1.2) }
         }
     }
 
@@ -278,10 +278,10 @@ final class Clipboard: ObservableObject {
             try? VNImageRequestHandler(url: u).perform([r])
             let text = (r.results ?? []).compactMap { $0.topCandidates(1).first?.string }.joined(separator: "\n")
             DispatchQueue.main.async {
-                if text.isEmpty { Activities.shared.show(.message(icon: "text.viewfinder", text: "Metin bulunamadı"), for: 2); return }
+                if text.isEmpty { Activities.shared.show(.message(icon: "text.viewfinder", text: L("Metin bulunamadı")), for: 2); return }
                 self.pb.clearContents()
                 self.pb.setString(text, forType: .string)
-                Activities.shared.show(.message(icon: "text.viewfinder", text: "Metin kopyalandı"), for: 2)
+                Activities.shared.show(.message(icon: "text.viewfinder", text: L("Metin kopyalandı")), for: 2)
             }
         }
     }

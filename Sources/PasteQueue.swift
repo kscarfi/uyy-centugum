@@ -11,10 +11,10 @@ final class PasteQueue: ObservableObject {
     private var board = Clipboard.shared
 
     func toggle() {
-        if active { stop(); Activities.shared.show(.message(icon: "list.number", text: "Sıralı yapıştırma kapandı"), for: 1.6); return }
-        guard Access.trusted() else { Access.ask("Sıralı yapıştırma"); return }
+        if active { stop(); Activities.shared.show(.message(icon: "list.number", text: L("Sıralı yapıştırma kapandı")), for: 1.6); return }
+        guard Access.trusted() else { Access.ask(L("Sıralı yapıştırma")); return }
         start()
-        Activities.shared.show(.message(icon: "list.number", text: "Sırayla kopyala, sonra ⌘V ile yapıştır"), for: 3)
+        Activities.shared.show(.message(icon: "list.number", text: L("Sırayla kopyala, sonra ⌘V ile yapıştır")), for: 3)
     }
     func start(_ b: Clipboard = .shared) {
         active = true; items = []; pending = 0; board = b
@@ -48,7 +48,7 @@ final class PasteQueue: ObservableObject {
             pending -= 1
             items.removeFirst()
             if let n = items.first { board.write(n) }
-            else { stop(); Activities.shared.show(.message(icon: "checkmark.circle.fill", text: "Hepsi yapıştırıldı"), for: 1.6) }
+            else { stop(); Activities.shared.show(.message(icon: "checkmark.circle.fill", text: L("Hepsi yapıştırıldı")), for: 1.6) }
         }
     }
 }

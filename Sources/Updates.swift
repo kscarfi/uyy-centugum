@@ -38,7 +38,7 @@ final class Updates: ObservableObject {
         let d = UserDefaults.standard, before = d.string(forKey: "lastVersion")
         d.set(Self.version, forKey: "lastVersion")
         if let before, before != Self.version, Self.newer(Self.version, than: before) {
-            DispatchQueue.main.asyncAfter(deadline: .now() + 2) { Activities.shared.show(.message(icon: "checkmark.seal.fill", text: "\(Self.version) sürümüne güncellendi"), for: 4) }
+            DispatchQueue.main.asyncAfter(deadline: .now() + 2) { Activities.shared.show(.message(icon: "checkmark.seal.fill", text: L("\(Self.version) sürümüne güncellendi")), for: 4) }
         }
         timer = Timer.scheduledTimer(withTimeInterval: 6 * 3600, repeats: true) { [weak self] _ in self?.auto() }
         timer?.tolerance = 1800
@@ -62,7 +62,7 @@ final class Updates: ObservableObject {
         URLSession.shared.dataTask(with: q) { data, r, _ in
             let code = (r as? HTTPURLResponse)?.statusCode, found = code == 200 ? data.flatMap(Self.parse) : nil
             DispatchQueue.main.async { [self] in
-                guard let found else { state = quiet ? old : .failed("Yeni sürüm bilgisi alınamadı. İnternetini kontrol edip tekrar dene."); return }
+                guard let found else { state = quiet ? old : .failed(L("Yeni sürüm bilgisi alınamadı. İnternetini kontrol edip tekrar dene.")); return }
                 guard Self.newer(found.version, than: Self.version) else { state = quiet ? .idle : .current; return }
                 state = .available(found)
                 if quiet { ask(found) }
@@ -83,7 +83,7 @@ final class Updates: ObservableObject {
             }
             DispatchQueue.main.async { [self] in
                 watch = nil
-                guard let kept else { state = .failed("İndirme tamamlanamadı. Tekrar dene."); return }
+                guard let kept else { state = .failed(L("İndirme tamamlanamadı. Tekrar dene.")); return }
                 state = .installing(r)
                 DispatchQueue.global(qos: .userInitiated).async {
                     let result = Self.replace(Bundle.main.bundleURL, from: kept, expecting: r.version, sha256: r.sha256, keepIn: Self.old)
@@ -103,11 +103,11 @@ final class Updates: ObservableObject {
             Self.relaunch()
         case .damaged:
             try? FileManager.default.removeItem(at: dmg)
-            state = .failed("İndirilen dosya doğrulanamadı, kurulmadı. Tekrar dene.")
+            state = .failed(L("İndirilen dosya doğrulanamadı, kurulmadı. Tekrar dene."))
         case .blocked:
             // macOS did not let the app change itself. The installer window does the same by hand.
             NSWorkspace.shared.open(dmg)
-            state = .failed("Kendiliğinden kurulamadı. Açılan pencerede uygulamayı Uygulamalar'a sürükle, sonra Çentuğum'u yeniden aç.")
+            state = .failed(L("Kendiliğinden kurulamadı. Açılan pencerede uygulamayı Uygulamalar'a sürükle, sonra Çentuğum'u yeniden aç."))
         }
     }
 
@@ -179,8 +179,8 @@ final class Updates: ObservableObject {
             UserDefaults.standard.set(Self.version, forKey: "skipVersion")
             LaunchGuard.shared.settled()
             Self.relaunch()
-        case .damaged: state = .failed("Önceki sürüm bozulmuş, geri dönülemedi.")
-        case .blocked: state = .failed("macOS uygulamayı değiştirmeye izin vermedi.")
+        case .damaged: state = .failed(L("Önceki sürüm bozulmuş, geri dönülemedi."))
+        case .blocked: state = .failed(L("macOS uygulamayı değiştirmeye izin vermedi."))
         }
     }
     /// Starts the app again once this copy has gone.

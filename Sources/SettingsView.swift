@@ -10,13 +10,13 @@ final class SettingsWindow {
         if window == nil {
             tabs.tabStyle = .toolbar
             let last = UserDefaults.standard.string(forKey: "settingsPane")
-            add("general", "Genel", "gearshape", General())
-            add("interaction", "Etkileşim", "cursorarrow.motionlines", InteractionPane())
-            add("news", "Bildirimler", "bell.badge", NewsPane())
-            add("helpers", "Yardımcılar", "wand.and.stars", HelpersPane())
-            add("tabs", "Sekmeler", "rectangle.split.3x1", TabsPane())
-            add("apps", "Şerit", "dock.rectangle", AppsPane())
-            add("clipboard", "Pano", "doc.on.clipboard", ClipboardPane())
+            add("general", L("Genel"), "gearshape", General())
+            add("interaction", L("Etkileşim"), "cursorarrow.motionlines", InteractionPane())
+            add("news", L("Bildirimler"), "bell.badge", NewsPane())
+            add("helpers", L("Yardımcılar"), "wand.and.stars", HelpersPane())
+            add("tabs", L("Sekmeler"), "rectangle.split.3x1", TabsPane())
+            add("apps", L("Şerit"), "dock.rectangle", AppsPane())
+            add("clipboard", L("Pano"), "doc.on.clipboard", ClipboardPane())
             let w = NSWindow(contentViewController: tabs)
             w.styleMask = [.titled, .closable]
             w.toolbarStyle = .preference
@@ -32,7 +32,7 @@ final class SettingsWindow {
     }
 
     private static func add<V: View>(_ id: String, _ title: String, _ icon: String, _ v: V) {
-        let size = CGSize(width: 540, height: ["general": 760, "interaction": 610, "news": 520, "helpers": 480, "tabs": 330, "apps": 470, "clipboard": 350][id]!)
+        let size = CGSize(width: 540, height: ["general": 790, "interaction": 610, "news": 520, "helpers": 480, "tabs": 330, "apps": 470, "clipboard": 350][id]!)
         let c = NSHostingController(rootView: v.frame(width: size.width, height: size.height))
         c.sizingOptions = []
         c.preferredContentSize = size
@@ -70,9 +70,11 @@ private struct General: View {
     @State private var message: String?
     @State private var old = Updates.previous()?.version
     @State private var confirmBack = false
+    @State private var language = L10n.chosen
+    @State private var asksRestart = false
     var body: some View {
         Form {
-            Section("Sürüm") {
+            Section(L("Sürüm")) {
                 HStack(spacing: 10) {
                     VStack(alignment: .leading, spacing: 2) {
                         Text("Uyy Çentuğum! \(Updates.version)")
@@ -80,68 +82,71 @@ private struct General: View {
                     }
                     Spacer()
                     if updates.busy { ProgressView().controlSize(.small) }
-                    else if updates.ready != nil { Button("Şimdi Kur") { updates.install() }.buttonStyle(.borderedProminent) }
-                    else { Button("Denetle") { updates.check() } }
+                    else if updates.ready != nil { Button(L("Şimdi Kur")) { updates.install() }.buttonStyle(.borderedProminent) }
+                    else { Button(L("Denetle")) { updates.check() } }
                 }
-                Option("Yeni sürüm çıkınca sor", "Birkaç saatte bir GitHub'a bakar, çentikte güncellemek ister misin diye sorar. Kendiliğinden kurmaz.", $s.autoUpdate)
+                Option(L("Yeni sürüm çıkınca sor"), L("Birkaç saatte bir GitHub'a bakar, çentikte güncellemek ister misin diye sorar. Kendiliğinden kurmaz."), $s.autoUpdate)
                 if let old {
                     HStack {
-                        VStack(alignment: .leading, spacing: 2) { Text("Önceki sürüm: \(old)"); Text("Bu sürümde bir sorun yaşarsan geri dönebilirsin. Verilerin kalır.").font(.callout).foregroundStyle(.secondary) }
+                        VStack(alignment: .leading, spacing: 2) { Text(L("Önceki sürüm: \(old)")); Text(L("Bu sürümde bir sorun yaşarsan geri dönebilirsin. Verilerin kalır.")).font(.callout).foregroundStyle(.secondary) }
                         Spacer()
-                        Button("Geri Dön…") { confirmBack = true }.disabled(updates.busy)
+                        Button(L("Geri Dön…")) { confirmBack = true }.disabled(updates.busy)
                     }
-                    .confirmationDialog("\(old) sürümüne dönülsün mü?", isPresented: $confirmBack) { Button("\(old) Sürümüne Dön") { updates.goBack() }; Button("Vazgeç", role: .cancel) {} } message: { Text("Çentuğum kapanıp yeniden açılır.") }
+                    .confirmationDialog(L("\(old) sürümüne dönülsün mü?"), isPresented: $confirmBack) { Button(L("\(old) Sürümüne Dön")) { updates.goBack() }; Button(L("Vazgeç"), role: .cancel) {} } message: { Text(L("Çentuğum kapanıp yeniden açılır.")) }
                 }
             }
             if guardian.safe {
-                Section("Güvenli açılış") {
-                    Text("Çentuğum iki kez üst üste açılamadığı için müzik, aygıt bildirimleri, pencere yerleştirme ve ekran görüntüsü yakalama kapalı başladı.").foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
-                    HStack { if crash.file != nil { Button("Çökme Raporunu Kopyala") { crash.copy() } }; Spacer(); Button("Normal Aç") { guardian.normal() }.buttonStyle(.borderedProminent) }
+                Section(L("Güvenli açılış")) {
+                    Text(L("Çentuğum iki kez üst üste açılamadığı için müzik, aygıt bildirimleri, pencere yerleştirme ve ekran görüntüsü yakalama kapalı başladı.")).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                    HStack { if crash.file != nil { Button(L("Çökme Raporunu Kopyala")) { crash.copy() } }; Spacer(); Button(L("Normal Aç")) { guardian.normal() }.buttonStyle(.borderedProminent) }
                 }
             } else if crash.file != nil {
-                Section("Beklenmedik kapanma") {
-                    HStack { Text("Rapor uygulamanın nerede durduğunu söyler. Pano içeriğin raporda yer almaz.").foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true); Spacer(); Button("Raporu Kopyala") { crash.copy() } }
+                Section(L("Beklenmedik kapanma")) {
+                    HStack { Text(L("Rapor uygulamanın nerede durduğunu söyler. Pano içeriğin raporda yer almaz.")).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true); Spacer(); Button(L("Raporu Kopyala")) { crash.copy() } }
                 }
             }
             Section {
-                Toggle("Mac açılınca başlat", isOn: Binding(get: { s.launchAtLogin }, set: { message = s.setLaunchAtLogin($0) }))
+                Toggle(L("Mac açılınca başlat"), isOn: Binding(get: { s.launchAtLogin }, set: { message = s.setLaunchAtLogin($0) }))
                 if let message { Text(message).font(.callout).foregroundStyle(.secondary) }
             }
-            Section("Açılma") {
-                Picker("Üzerine gelince", selection: $s.hoverDelay) {
-                    Text("Hemen aç").tag(0.0)
-                    Text("Kısa bekle").tag(0.2)
-                    Text("Biraz bekle").tag(0.4)
-                    Text("Uzun bekle").tag(0.7)
+            Section(L("Açılma")) {
+                Picker(L("Üzerine gelince"), selection: $s.hoverDelay) {
+                    Text(L("Hemen aç")).tag(0.0)
+                    Text(L("Kısa bekle")).tag(0.2)
+                    Text(L("Biraz bekle")).tag(0.4)
+                    Text(L("Uzun bekle")).tag(0.7)
                 }
-                Toggle("Kısayolları kullan", isOn: $s.shortcutEnabled).onChange(of: s.shortcutEnabled) { Notches.shared.updateShortcut() }
+                Toggle(L("Kısayolları kullan"), isOn: $s.shortcutEnabled).onChange(of: s.shortcutEnabled) { Notches.shared.updateShortcut() }
                 Grid(alignment: .leading, horizontalSpacing: 10, verticalSpacing: 5) {
-                    GridRow { key("⌃⌥N"); Text("Panel"); key("⌃⌥S"); Text("Sıralı yapıştırma") }
-                    GridRow { key("⌃⌥V"); Text("Pano, 1-9 yapıştırır"); key("⌃⌥C"); Text("Seçili metin, Claude ile") }
-                    GridRow { key("⌃⌥F"); Text("Ara, hesapla"); key("⌘1-6"); Text("Panelde sekme değiştir") }
-                    GridRow { key("⌃⌥K"); Text("Hızlı not"); key("⌥1-9"); Text("Panelde şeritten aç") }
+                    GridRow { key("⌃⌥N"); Text("Panel"); key("⌃⌥S"); Text(L("Sıralı yapıştırma")) }
+                    GridRow { key("⌃⌥V"); Text(L("Pano, 1-9 yapıştırır")); key("⌃⌥C"); Text(L("Seçili metin, Claude ile")) }
+                    GridRow { key("⌃⌥F"); Text(L("Ara, hesapla")); key("⌘1-6"); Text(L("Panelde sekme değiştir")) }
+                    GridRow { key("⌃⌥K"); Text(L("Hızlı not")); key("⌥1-9"); Text(L("Panelde şeritten aç")) }
                 }
                 .font(.callout).foregroundStyle(.secondary).opacity(s.shortcutEnabled ? 1 : 0.5)
-                Toggle("Çentiksiz monitörlerde de göster", isOn: $s.showOnExternal).onChange(of: s.showOnExternal) { Notches.shared.rebuild() }
-                Toggle("Dokunsal geri bildirim", isOn: $s.haptics)
+                Toggle(L("Çentiksiz monitörlerde de göster"), isOn: $s.showOnExternal).onChange(of: s.showOnExternal) { Notches.shared.rebuild() }
+                Toggle(L("Dokunsal geri bildirim"), isOn: $s.haptics)
             }
-            Section("Görünüm") {
-                Toggle("Çentikte canlı bilgileri göster", isOn: $s.showWings)
-                Toggle("Uygulama şeridini göster", isOn: $s.showDock)
-                Toggle("Menü çubuğunda da simge göster", isOn: $s.menuIcon)
+            Section(L("Görünüm")) {
+                Toggle(L("Çentikte canlı bilgileri göster"), isOn: $s.showWings)
+                Toggle(L("Uygulama şeridini göster"), isOn: $s.showDock)
+                Toggle(L("Menü çubuğunda da simge göster"), isOn: $s.menuIcon)
+                Picker(L("Dil"), selection: $language) { Text(L("Mac ile aynı")).tag(""); Text(verbatim: "Türkçe").tag("tr"); Text(verbatim: "English").tag("en") }
+                    .onChange(of: language) { L10n.chosen = language; message = nil; asksRestart = true }
+                    .confirmationDialog(L("Değişiklik için Çentuğum yeniden açılır."), isPresented: $asksRestart) { Button(L("Yeniden Aç")) { LaunchGuard.shared.normal() }; Button(L("Sonra"), role: .cancel) {} }
             }
-            Section { HStack { Button("Tanıtımı Göster") { TourView.restart() }; Spacer(); Button("Çentuğum'dan Çık") { NSApp.terminate(nil) } } }
+            Section { HStack { Button(L("Tanıtımı Göster")) { TourView.restart() }; Spacer(); Button(L("Çentuğum'dan Çık")) { NSApp.terminate(nil) } } }
         }
         .formStyle(.grouped)
     }
     private var updateText: String? {
         switch updates.state {
         case .idle: nil
-        case .checking: "Denetleniyor"
-        case .current: "En yeni sürüm bu."
-        case .available(let r): "\(r.version) sürümü hazır. İndirilir, kurulur ve Çentuğum yeniden açılır."
-        case .downloading(_, let p): "İndiriliyor, %\(Int(p * 100))"
-        case .installing: "Kuruluyor"
+        case .checking: L("Denetleniyor")
+        case .current: L("En yeni sürüm bu.")
+        case .available(let r): L("\(r.version) sürümü hazır. İndirilir, kurulur ve Çentuğum yeniden açılır.")
+        case .downloading(_, let p): L("İndiriliyor, %\(Int(p * 100))")
+        case .installing: L("Kuruluyor")
         case .failed(let why): why
         }
     }
@@ -154,12 +159,12 @@ struct PermissionRow: View {
     var body: some View {
         if !permission.granted {
             HStack(spacing: 10) {
-                Text(permission.waiting ? "Sistem Ayarları'nda Uyy Çentuğum!'u aç. Açınca burası kendiliğinden güncellenir."
-                     : permission.lost ? "Güncelleme sonrası Erişilebilirlik izninin yenilenmesi gerekiyor. Eski kaydı Çentuğum siler, sen yalnızca yeniden açarsın."
+                Text(permission.waiting ? L("Sistem Ayarları'nda Uyy Çentuğum!'u aç. Açınca burası kendiliğinden güncellenir.")
+                     : permission.lost ? L("Güncelleme sonrası Erişilebilirlik izninin yenilenmesi gerekiyor. Eski kaydı Çentuğum siler, sen yalnızca yeniden açarsın.")
                      : why).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                 Spacer()
                 if permission.waiting { ProgressView().controlSize(.small) }
-                Button(permission.waiting ? "Ayarları Aç" : permission.lost ? "İzni Yenile…" : "İzin Ver…") { if permission.waiting { Access.openSettings() } else { permission.request(open: true) } }
+                Button(permission.waiting ? L("Ayarları Aç") : permission.lost ? L("İzni Yenile…") : L("İzin Ver…")) { if permission.waiting { Access.openSettings() } else { permission.request(open: true) } }
             }
         }
     }
@@ -171,17 +176,17 @@ private struct NewsPane: View {
     @State private var problem: String?
     var body: some View {
         Form {
-            Section("Mac'in") {
-                Option("Bağlanan ve ayrılan aygıtlar", "Monitör, fare, klavye ve kulaklık. Adı çentikte kısaca belirir.", $s.deviceNews)
-                Option("Diskler", "USB bellek ya da disk takılınca ve çıkınca.", $s.diskNews)
-                Option("İnternet kesilince", "Bağlantı gidince ve geri gelince.", $s.netNews)
+            Section(L("Mac'in")) {
+                Option(L("Bağlanan ve ayrılan aygıtlar"), L("Monitör, fare, klavye ve kulaklık. Adı çentikte kısaca belirir."), $s.deviceNews)
+                Option(L("Diskler"), L("USB bellek ya da disk takılınca ve çıkınca."), $s.diskNews)
+                Option(L("İnternet kesilince"), L("Bağlantı gidince ve geri gelince."), $s.netNews)
             }
             Section("Claude") {
-                Option("Limit dolmaya yaklaşınca", "%80'e gelince, dolunca ve yenilenince.", $s.limitAlerts)
-                Option("Claude Code bitince ve onay bekleyince", "Claude Code'un ayar dosyasına üç kanca ekler. Kapatınca siler. Yazdıkların saklanmaz.", Binding(get: { code.on }, set: { problem = code.set($0) }))
+                Option(L("Limit dolmaya yaklaşınca"), L("%80'e gelince, dolunca ve yenilenince."), $s.limitAlerts)
+                Option(L("Claude Code bitince ve onay bekleyince"), L("Claude Code'un ayar dosyasına üç kanca ekler. Kapatınca siler. Yazdıkların saklanmaz."), Binding(get: { code.on }, set: { problem = code.set($0) }))
                 if let problem { Text(problem).font(.callout).foregroundStyle(.orange) }
             }
-            Section { Text("Toplantı uyarıları ve ekran görüntüleri Yardımcılar'da.").font(.callout).foregroundStyle(.secondary) }
+            Section { Text(L("Toplantı uyarıları ve ekran görüntüleri Yardımcılar'da.")).font(.callout).foregroundStyle(.secondary) }
         }
         .formStyle(.grouped)
         .onAppear { code.update() }
@@ -202,21 +207,21 @@ private struct InteractionPane: View {
     @ObservedObject private var s = Settings.shared
     var body: some View {
         Form {
-            Section("Tıklamadan") {
-                Option("Sekmeye gelince aç", "İmleç sekmenin üstünde kısa bir an durunca geçer.", $s.hoverTabs)
-                Option("Büyük önizleme", "Panodaki kartın ya da şeritteki Chrome'un üstünde bekleyince çıkar.", $s.previews)
-                Option("Önce küçük kart", "Müzik çalarken ya da toplantı yaklaşınca önce küçük kart açılır, beklersen panel.", $s.miniPlayer)
-                Option("Yazınca ara", "Panel açıkken yazmaya başlaman yeter. Başka yerde yazıyorsan klavyeni almaz.", $s.typeToSearch)
+            Section(L("Tıklamadan")) {
+                Option(L("Sekmeye gelince aç"), L("İmleç sekmenin üstünde kısa bir an durunca geçer."), $s.hoverTabs)
+                Option(L("Büyük önizleme"), L("Panodaki kartın ya da şeritteki Chrome'un üstünde bekleyince çıkar."), $s.previews)
+                Option(L("Önce küçük kart"), L("Müzik çalarken ya da toplantı yaklaşınca önce küçük kart açılır, beklersen panel."), $s.miniPlayer)
+                Option(L("Yazınca ara"), L("Panel açıkken yazmaya başlaman yeter. Başka yerde yazıyorsan klavyeni almaz."), $s.typeToSearch)
             }
-            Section("İki parmakla") {
-                Option("Çentikte kaydır", "Sesi değiştirir. ⌥ basılıyken o ekranın parlaklığını.", $s.notchScroll)
+            Section(L("İki parmakla")) {
+                Option(L("Çentikte kaydır"), L("Sesi değiştirir. ⌥ basılıyken o ekranın parlaklığını."), $s.notchScroll)
             }
-            Section("Kendiliğinden") {
-                Option("Duruma uygun sekmeyle aç", "Toplantı yakınsa Bugün, yeni kopyaladıysan Pano, müzik çalıyorsa Müzik.", $s.smartTab)
+            Section(L("Kendiliğinden")) {
+                Option(L("Duruma uygun sekmeyle aç"), L("Toplantı yakınsa Bugün, yeni kopyaladıysan Pano, müzik çalıyorsa Müzik."), $s.smartTab)
                 HStack {
-                    VStack(alignment: .leading, spacing: 2) { Text("Aramada sık seçtiklerin üste çıkar"); Text("Yalnızca bu Mac'te tutulur. Pano içeriği kaydedilmez.").font(.callout).foregroundStyle(.secondary) }
+                    VStack(alignment: .leading, spacing: 2) { Text(L("Aramada sık seçtiklerin üste çıkar")); Text(L("Yalnızca bu Mac'te tutulur. Pano içeriği kaydedilmez.")).font(.callout).foregroundStyle(.secondary) }
                     Spacer()
-                    Button("Sıfırla") { s.habits = Habits() }.disabled(s.habits.picks.isEmpty)
+                    Button(L("Sıfırla")) { s.habits = Habits() }.disabled(s.habits.picks.isEmpty)
                 }
             }
         }
@@ -228,17 +233,17 @@ private struct HelpersPane: View {
     @ObservedObject private var s = Settings.shared
     var body: some View {
         Form {
-            Section("Pencereler") {
-                Option("Çentiğe sürükleyerek yerleştir", "Pencereyi çentiğe götür, çıkan düzenlerden birinin üstüne bırak.", $s.windowSnap).onChange(of: s.windowSnap) { Snapper.shared.update() }
-                Text(Snapper.rivalRunning ? "Başka bir pencere yöneticisi çalıştığı için ⌃⌥ ok kısayolları kapalı." : "⌃⌥ ile oklar da yerleştirir. ⌘ de basılıysa pencere öbür ekrana geçer.").font(.callout).foregroundStyle(.secondary)
-                PermissionRow(why: "Pencereler, sıralı yapıştırma ve seçili metin için Erişilebilirlik izni gerekiyor.")
+            Section(L("Pencereler")) {
+                Option(L("Çentiğe sürükleyerek yerleştir"), L("Pencereyi çentiğe götür, çıkan düzenlerden birinin üstüne bırak."), $s.windowSnap).onChange(of: s.windowSnap) { Snapper.shared.update() }
+                Text(Snapper.rivalRunning ? L("Başka bir pencere yöneticisi çalıştığı için ⌃⌥ ok kısayolları kapalı.") : L("⌃⌥ ile oklar da yerleştirir. ⌘ de basılıysa pencere öbür ekrana geçer.")).font(.callout).foregroundStyle(.secondary)
+                PermissionRow(why: L("Pencereler, sıralı yapıştırma ve seçili metin için Erişilebilirlik izni gerekiyor."))
             }
-            Section("Toplantılar") {
-                Option("Toplantı yaklaşınca göster", "Son 5 dakikada çentikte geri sayım, görüşmede mikrofon durumu.", $s.meetingAlerts).onChange(of: s.meetingAlerts) { Agenda.shared.refresh(); Meetings.shared.plan() }
-                if Agenda.shared.access != .granted { HStack { Text("Takvim izni gerekiyor.").foregroundStyle(.secondary); Spacer(); Button("Takvimi Bağla…") { Agenda.shared.connect() } } }
+            Section(L("Toplantılar")) {
+                Option(L("Toplantı yaklaşınca göster"), L("Son 5 dakikada çentikte geri sayım, görüşmede mikrofon durumu."), $s.meetingAlerts).onChange(of: s.meetingAlerts) { Agenda.shared.refresh(); Meetings.shared.plan() }
+                if Agenda.shared.access != .granted { HStack { Text(L("Takvim izni gerekiyor.")).foregroundStyle(.secondary); Spacer(); Button(L("Takvimi Bağla…")) { Agenda.shared.connect() } } }
             }
-            Section("Ekran görüntüleri") {
-                Option("Yeni görüntüleri Rafa koy", "Çektiğin görüntü çentikte belirir. Dosya yerinde kalır, Rafta son 10'u durur.", $s.catchShots).onChange(of: s.catchShots) { Shots.shared.update() }
+            Section(L("Ekran görüntüleri")) {
+                Option(L("Yeni görüntüleri Rafa koy"), L("Çektiğin görüntü çentikte belirir. Dosya yerinde kalır, Rafta son 10'u durur."), $s.catchShots).onChange(of: s.catchShots) { Shots.shared.update() }
             }
         }
         .formStyle(.grouped)
@@ -250,7 +255,7 @@ private struct TabsPane: View {
     @ObservedObject private var s = Settings.shared
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
-            Text("Sürükleyerek sırala, kapatarak gizle.").foregroundStyle(.secondary)
+            Text(L("Sürükleyerek sırala, kapatarak gizle.")).foregroundStyle(.secondary)
             List {
                 ForEach($s.tabs) { $slot in
                     HStack {
@@ -279,24 +284,24 @@ private struct AppsPane: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             HStack {
-                Picker("Şerit", selection: Binding(get: { s.stripID }, set: { s.show($0) })) { ForEach(s.strips) { Text($0.name).tag($0.id) } }.fixedSize()
+                Picker(L("Şerit"), selection: Binding(get: { s.stripID }, set: { s.show($0) })) { ForEach(s.strips) { Text($0.name).tag($0.id) } }.fixedSize()
                 Spacer()
-                Button("Yeni Şerit…") { add(.strip(nil)) }
-                Button("Adlandır…") { add(.strip(s.stripID)) }.accessibilityLabel("Şeridi yeniden adlandır")
-                Button("Sil") { s.removeStrip(s.stripID) }.disabled(s.strips.count == 1)
+                Button(L("Yeni Şerit…")) { add(.strip(nil)) }
+                Button(L("Adlandır…")) { add(.strip(s.stripID)) }.accessibilityLabel(L("Şeridi yeniden adlandır"))
+                Button(L("Sil")) { s.removeStrip(s.stripID) }.disabled(s.strips.count == 1)
             }
-            Text("Sürükleyerek sırala. Panelde simgeyi şeridin dışına sürükleyip bırakırsan kalkar.").foregroundStyle(.secondary)
+            Text(L("Sürükleyerek sırala. Panelde simgeyi şeridin dışına sürükleyip bırakırsan kalkar.")).foregroundStyle(.secondary)
             List {
                 ForEach(s.pins) { p in
                     HStack {
                         PinIcon(pin: p, size: 26)
                         Text(p.name).lineLimit(1)
-                        if Dock.shared.missing(p) { Text("Bulunamadı").foregroundStyle(.secondary) }
+                        if Dock.shared.missing(p) { Text(L("Bulunamadı")).foregroundStyle(.secondary) }
                         Spacer()
-                        if p.kind == .app { Button("Değiştir…") { s.replace(p) }.controlSize(.small) }
+                        if p.kind == .app { Button(L("Değiştir…")) { s.replace(p) }.controlSize(.small) }
                         Reposition(name: p.name, first: s.pins.first == p, last: s.pins.last == p) { s.move(p, by: $0) }
                         Button { s.remove(p) } label: { Image(systemName: "minus.circle") }.buttonStyle(.borderless)
-                            .help("Kaldır").accessibilityLabel("\(p.name) kaldır")
+                            .help(L("Kaldır")).accessibilityLabel(L("\(p.name) kaldır"))
                     }
                     .padding(.vertical, 2)
                 }
@@ -304,12 +309,12 @@ private struct AppsPane: View {
             }
             .listStyle(.inset).scrollContentBackground(.hidden)
             .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(.quaternary.opacity(0.5))).clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
-            .overlay { if s.pins.isEmpty { Text("Şerit boş").foregroundStyle(.secondary) } }
-            Menu("Ekle") {
-                Button("Uygulama…") { Notches.shared.pickApps(multiple: true) { s.addApps($0) } }
-                Button("Açık Chrome Sekmesi…") { add(.tabs) }.disabled(Chrome.url == nil)
-                Button("WhatsApp Sohbeti…") { add(.whatsapp) }
-                Button("Çalışma Alanı…") { add(.space(nil)) }
+            .overlay { if s.pins.isEmpty { Text(L("Şerit boş")).foregroundStyle(.secondary) } }
+            Menu(L("Ekle")) {
+                Button(L("Uygulama…")) { Notches.shared.pickApps(multiple: true) { s.addApps($0) } }
+                Button(L("Açık Chrome Sekmesi…")) { add(.tabs) }.disabled(Chrome.url == nil)
+                Button(L("WhatsApp Sohbeti…")) { add(.whatsapp) }
+                Button(L("Çalışma Alanı…")) { add(.space(nil)) }
             }
             .fixedSize()
         }
@@ -323,8 +328,8 @@ private struct Reposition: View {
     let move: (Int) -> Void
     var body: some View {
         HStack(spacing: 2) {
-            Button { move(-1) } label: { Image(systemName: "chevron.up") }.disabled(first).accessibilityLabel("\(name) yukarı taşı")
-            Button { move(1) } label: { Image(systemName: "chevron.down") }.disabled(last).accessibilityLabel("\(name) aşağı taşı")
+            Button { move(-1) } label: { Image(systemName: "chevron.up") }.disabled(first).accessibilityLabel(L("\(name) yukarı taşı"))
+            Button { move(1) } label: { Image(systemName: "chevron.down") }.disabled(last).accessibilityLabel(L("\(name) aşağı taşı"))
         }
         .buttonStyle(.borderless)
     }
@@ -335,18 +340,18 @@ private struct ClipboardPane: View {
     var body: some View {
         Form {
             Section {
-                Toggle("Kopyaladıklarımı kaydet", isOn: Binding(get: { !s.clipPaused }, set: { s.clipPaused = !$0 }))
-                Picker("Saklanacak öğe", selection: $s.clipLimit) { ForEach([20, 60, 120, 250], id: \.self) { Text("\($0)").tag($0) } }
+                Toggle(L("Kopyaladıklarımı kaydet"), isOn: Binding(get: { !s.clipPaused }, set: { s.clipPaused = !$0 }))
+                Picker(L("Saklanacak öğe"), selection: $s.clipLimit) { ForEach([20, 60, 120, 250], id: \.self) { Text("\($0)").tag($0) } }
                     .onChange(of: s.clipLimit) { Clipboard.shared.trim() }
-                Toggle("Çentuğum kapanınca da hatırla", isOn: $s.clipPersist).onChange(of: s.clipPersist) { Clipboard.shared.save() }
+                Toggle(L("Çentuğum kapanınca da hatırla"), isOn: $s.clipPersist).onChange(of: s.clipPersist) { Clipboard.shared.save() }
             } footer: {
-                Text("Geçmiş yalnızca bu Mac'te durur. Parola yöneticilerinin gizli işaretlediği içerik kaydedilmez. Sabitlenenler sınıra sayılmaz.").foregroundStyle(.secondary).multilineTextAlignment(.leading).frame(maxWidth: .infinity, alignment: .leading)
+                Text(L("Geçmiş yalnızca bu Mac'te durur. Parola yöneticilerinin gizli işaretlediği içerik kaydedilmez. Sabitlenenler sınıra sayılmaz.")).foregroundStyle(.secondary).multilineTextAlignment(.leading).frame(maxWidth: .infinity, alignment: .leading)
             }
             Section {
-                Toggle("Tıklayınca öndeki uygulamaya yapıştır", isOn: $s.autoPaste).onChange(of: s.autoPaste) {
+                Toggle(L("Tıklayınca öndeki uygulamaya yapıştır"), isOn: $s.autoPaste).onChange(of: s.autoPaste) {
                     if s.autoPaste { Permission.shared.request() }
                 }
-                if s.autoPaste { PermissionRow(why: "Bunun için Erişilebilirlik izni gerekiyor. O zamana kadar yalnızca kopyalanır.") }
+                if s.autoPaste { PermissionRow(why: L("Bunun için Erişilebilirlik izni gerekiyor. O zamana kadar yalnızca kopyalanır.")) }
             }
         }
         .formStyle(.grouped)

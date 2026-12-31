@@ -94,21 +94,21 @@ final class Search: ObservableObject {
 
     private static func commands() -> [Hit] {
         let s = SystemControls.shared
-        func c(_ title: String, _ icon: String, _ run: @escaping (NotchModel) -> Void) -> Hit { Hit(id: "cmd:" + title, title: title, detail: "Komut", icon: .symbol(icon), run: run) }
-        return [c("Not Al", "square.and.pencil") { $0.adding = .note },
-                c("Sıralı Kopyala Yapıştır", "list.number") { m in PasteQueue.shared.toggle(); m.dismiss() },
-                c("Ekran Görüntüsü Al", "camera.viewfinder") { $0.close(); s.screenshot() },
-                c(Recorder.shared.on ? "Ekran Kaydını Bitir" : "Ekranı Kaydet", "record.circle") { m in let id = Notches.shared.current?.displayID; m.close(); DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) { Recorder.shared.toggle(display: id) } },
-                c("Aynaya Bak", "web.camera") { $0.adding = .mirror },
-                c("Ekrandan Renk Seç", "eyedropper") { $0.close(); s.pickColor() },
-                c("Koyu Mod", "circle.lefthalf.filled") { _ in s.refresh(); s.toggleDark() },
+        func c(_ title: String, _ icon: String, _ run: @escaping (NotchModel) -> Void) -> Hit { Hit(id: "cmd:" + title, title: title, detail: L("Komut"), icon: .symbol(icon), run: run) }
+        return [c(L("Not Al"), "square.and.pencil") { $0.adding = .note },
+                c(L("Sıralı Kopyala Yapıştır"), "list.number") { m in PasteQueue.shared.toggle(); m.dismiss() },
+                c(L("Ekran Görüntüsü Al"), "camera.viewfinder") { $0.close(); s.screenshot() },
+                c(Recorder.shared.on ? L("Ekran Kaydını Bitir") : L("Ekranı Kaydet"), "record.circle") { m in let id = Notches.shared.current?.displayID; m.close(); DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) { Recorder.shared.toggle(display: id) } },
+                c(L("Aynaya Bak"), "web.camera") { $0.adding = .mirror },
+                c(L("Ekrandan Renk Seç"), "eyedropper") { $0.close(); s.pickColor() },
+                c(L("Koyu Mod"), "circle.lefthalf.filled") { _ in s.refresh(); s.toggleDark() },
                 c("Night Shift", "moon.fill") { _ in s.refresh(); s.toggleNightShift() },
-                c("Mikrofonu Aç/Kapat", "mic.fill") { _ in s.refresh(); s.toggleMic() },
-                c("Uyanık Tut", "cup.and.saucer.fill") { _ in s.toggleAwake() },
-                c("Ekranı Kilitle", "lock.fill") { $0.close(); s.lock() },
-                c("Yeni Çalışma Alanı", "rectangle.3.group.fill") { $0.adding = .space(nil) },
-                c("Güncellemeleri Denetle", "arrow.down.circle") { $0.close(); SettingsWindow.show(.general); Updates.shared.check() },
-                c("Çentuğum Ayarları", "gearshape") { $0.close(); SettingsWindow.show() }]
+                c(L("Mikrofonu Aç/Kapat"), "mic.fill") { _ in s.refresh(); s.toggleMic() },
+                c(L("Uyanık Tut"), "cup.and.saucer.fill") { _ in s.toggleAwake() },
+                c(L("Ekranı Kilitle"), "lock.fill") { $0.close(); s.lock() },
+                c(L("Yeni Çalışma Alanı"), "rectangle.3.group.fill") { $0.adding = .space(nil) },
+                c(L("Güncellemeleri Denetle"), "arrow.down.circle") { $0.close(); SettingsWindow.show(.general); Updates.shared.check() },
+                c(L("Çentuğum Ayarları"), "gearshape") { $0.close(); SettingsWindow.show() }]
     }
 
     private func update() {
@@ -128,19 +128,19 @@ final class Search: ObservableObject {
         }
         all += quits(q)
 
-        if let m = raw.firstMatch(of: /^(\d{1,3}) ?(dk|dakika|min)$/.ignoresCase()), let n = Int(m.1), n > 0 {
-            all.append(Hit(id: "timer", title: "\(n) dakikalık zamanlayıcı başlat", detail: "Komut", icon: .symbol("timer"), score: 200) { m in Countdown.shared.start(Double(n) * 60); m.dismiss() })
+        if let m = raw.firstMatch(of: /^(\d{1,3}) ?(dk|dakika|min|minutes?)$/.ignoresCase()), let n = Int(m.1), n > 0 {
+            all.append(Hit(id: "timer", title: L("\(n) dakikalık zamanlayıcı başlat"), detail: L("Komut"), icon: .symbol("timer"), score: 200) { m in Countdown.shared.start(Double(n) * 60); m.dismiss() })
         }
         take(4, st.allPins.map { rate(pinHit($0), [Self.fold($0.name)], 9) })
         let pinned = Swift.Set(st.allPins.compactMap(\.path))
         take(5, apps.filter { !pinned.contains($0.path) }.map { a in rate(appHit(a), a.keys, 7) })
-        take(4, tabs.compactMap { t in Pin.tab(t.url, title: t.title).map { p in rate(Hit(id: "tab:" + t.id, title: p.name, detail: "Açık sekme · " + (URL(string: t.url)?.host() ?? ""), icon: .pin(p)) { m in Chrome.go(t); m.dismiss() }, [Self.fold(p.name), Self.fold(t.url)], 5) } })
-        take(3, st.snippets.map { x in rate(Hit(id: "snip:\(x.id)", title: x.name, detail: "Hazır metin", icon: .symbol("text.quote")) { Clipboard.shared.deliver(x.expanded(), $0) }, [Self.fold(x.name), Self.fold(String(x.text.prefix(500)))], 4) })
+        take(4, tabs.compactMap { t in Pin.tab(t.url, title: t.title).map { p in rate(Hit(id: "tab:" + t.id, title: p.name, detail: L("Açık sekme · ") + (URL(string: t.url)?.host() ?? ""), icon: .pin(p)) { m in Chrome.go(t); m.dismiss() }, [Self.fold(p.name), Self.fold(t.url)], 5) } })
+        take(3, st.snippets.map { x in rate(Hit(id: "snip:\(x.id)", title: x.name, detail: L("Hazır metin"), icon: .symbol("text.quote")) { Clipboard.shared.deliver(x.expanded(), $0) }, [Self.fold(x.name), Self.fold(String(x.text.prefix(500)))], 4) })
         take(3, Self.commands().map { rate($0, [Self.fold($0.title)], 3) })
-        take(3, Claude.shared.sessions.map { x in rate(Hit(id: "claude:" + x.id, title: x.title, detail: "Claude oturumu", icon: .symbol(Brand.claude.rawValue)) { m in Claude.shared.resume(x); m.dismiss() }, [Self.fold(x.title), Self.fold(x.folder)], 2) })
-        take(3, Shelf.shared.files.map { u in rate(Hit(id: "shelf:" + u.path, title: u.lastPathComponent, detail: "Raf", icon: .app(u.path)) { m in NSWorkspace.shared.open(u); m.dismiss() }, [Self.fold(u.lastPathComponent)], 2) })
-        take(3, st.notes.map { n in rate(Hit(id: "note:\(n.id)", title: n.text, detail: "Not", icon: .symbol("note.text")) { Clipboard.shared.deliver(n.text, $0) }, [Self.fold(n.text)], 1) })
-        take(4, Clipboard.shared.items.map { c in rate(Hit(id: "clip:\(c.id)", title: c.label.trimmingCharacters(in: .whitespacesAndNewlines), detail: "Pano", icon: .symbol(["link": "link", "color": "paintpalette", "image": "photo", "files": "doc"][c.kind.rawValue] ?? "doc.on.clipboard")) { Clipboard.shared.deliver(c, $0) }, [Self.fold(String(c.label.prefix(2000)))], 0) })
+        take(3, Claude.shared.sessions.map { x in rate(Hit(id: "claude:" + x.id, title: x.title, detail: L("Claude oturumu"), icon: .symbol(Brand.claude.rawValue)) { m in Claude.shared.resume(x); m.dismiss() }, [Self.fold(x.title), Self.fold(x.folder)], 2) })
+        take(3, Shelf.shared.files.map { u in rate(Hit(id: "shelf:" + u.path, title: u.lastPathComponent, detail: L("Raf"), icon: .app(u.path)) { m in NSWorkspace.shared.open(u); m.dismiss() }, [Self.fold(u.lastPathComponent)], 2) })
+        take(3, st.notes.map { n in rate(Hit(id: "note:\(n.id)", title: n.text, detail: L("Not"), icon: .symbol("note.text")) { Clipboard.shared.deliver(n.text, $0) }, [Self.fold(n.text)], 1) })
+        take(4, Clipboard.shared.items.map { c in rate(Hit(id: "clip:\(c.id)", title: c.label.trimmingCharacters(in: .whitespacesAndNewlines), detail: L("Pano"), icon: .symbol(["link": "link", "color": "paintpalette", "image": "photo", "files": "doc"][c.kind.rawValue] ?? "doc.on.clipboard")) { Clipboard.shared.deliver(c, $0) }, [Self.fold(String(c.label.prefix(2000)))], 0) })
         all += Emoji.find(q).map { e, s in
             let id = "emoji:" + e.char
             return Hit(id: id, title: e.name, detail: "Emoji", icon: .emoji(e.char), score: s + st.habits.bonus(id, query: q)) { Clipboard.shared.deliver(e.char, $0, paste: true) }
@@ -154,31 +154,31 @@ final class Search: ObservableObject {
         })
         all.sort { $0.score > $1.score }
         all = Array(all.prefix(20))
-        all.append(Hit(id: "ask", title: "Claude'a sor: \(raw)", detail: "", icon: .symbol(Brand.claude.rawValue)) { m in Claude.shared.new(.chat, prompt: raw); m.dismiss() })
-        all.append(Hit(id: "web", title: "Google'da ara: \(raw)", detail: "", icon: .symbol("magnifyingglass")) { m in
+        all.append(Hit(id: "ask", title: L("Claude'a sor: \(raw)"), detail: "", icon: .symbol(Brand.claude.rawValue)) { m in Claude.shared.new(.chat, prompt: raw); m.dismiss() })
+        all.append(Hit(id: "web", title: L("Google'da ara: \(raw)"), detail: "", icon: .symbol("magnifyingglass")) { m in
             var c = URLComponents(string: "https://www.google.com/search")!; c.queryItems = [URLQueryItem(name: "q", value: raw)]
             c.percentEncodedQuery = c.percentEncodedQuery?.replacingOccurrences(of: "+", with: "%2B")
             if let u = c.url { NSWorkspace.shared.open(u) }; m.dismiss()
         })
-        all.append(Hit(id: "note", title: "Not olarak kaydet: \(raw)", detail: "", icon: .symbol("square.and.pencil")) { m in Note.add(raw); m.dismiss(); Activities.shared.show(.message(icon: "checkmark.circle.fill", text: "Not alındı"), for: 1.5) })
+        all.append(Hit(id: "note", title: L("Not olarak kaydet: \(raw)"), detail: "", icon: .symbol("square.and.pencil")) { m in Note.add(raw); m.dismiss(); Activities.shared.show(.message(icon: "checkmark.circle.fill", text: L("Not alındı")), for: 1.5) })
         hits = all
         selection = min(selection, hits.count - 1)
     }
     /// "Belgeler › Teklifler", without the home folder.
     static func place(_ path: String) -> String {
         let dir = (path as NSString).deletingLastPathComponent, home = NSHomeDirectory()
-        if dir == home { return "Ev klasörü" }
+        if dir == home { return L("Ev klasörü") }
         let parts = (dir.hasPrefix(home + "/") ? String(dir.dropFirst(home.count + 1)) : dir).split(separator: "/").map(String.init)
-        let known = ["Documents": "Belgeler", "Downloads": "İndirilenler", "Desktop": "Masaüstü", "Pictures": "Resimler", "Movies": "Filmler", "Music": "Müzik"]
+        let known = ["Documents": L("Belgeler"), "Downloads": L("İndirilenler"), "Desktop": L("Masaüstü"), "Pictures": L("Resimler"), "Movies": L("Filmler"), "Music": L("Müzik")]
         return parts.enumerated().map { $0 == 0 ? known[$1] ?? $1 : $1 }.suffix(2).joined(separator: " › ")
     }
 
     /// "kapat slack", "slack kapat" or "hepsini kapat". Apps are asked to quit, so they can still ask about unsaved work.
     enum Quit: Equatable { case all, some(String) }
     static func quit(_ q: String) -> Quit? {
-        if ["hepsini kapat", "tumunu kapat", "her seyi kapat", "kapat hepsini", "tum uygulamalari kapat"].contains(q) { return .all }
-        if q == "kapat" { return .some("") }
-        for w in ["kapat ", "cik "] where q.hasPrefix(w) { return .some(q.dropFirst(w.count).trimmingCharacters(in: .whitespaces)) }
+        if ["hepsini kapat", "tumunu kapat", "her seyi kapat", "kapat hepsini", "tum uygulamalari kapat", "quit all", "close all", "quit everything", "close everything"].contains(q) { return .all }
+        if ["kapat", "quit"].contains(q) { return .some("") }
+        for w in ["kapat ", "cik ", "quit ", "close "] where q.hasPrefix(w) { return .some(q.dropFirst(w.count).trimmingCharacters(in: .whitespaces)) }
         // "slack'i kapat"
         guard q.hasSuffix(" kapat") else { return nil }
         let n = q.dropLast(6).trimmingCharacters(in: .whitespaces)
@@ -190,12 +190,12 @@ final class Search: ObservableObject {
         switch want {
         case .all:
             guard !open.isEmpty else { return [] }
-            return [Hit(id: "quit:all", title: "Açık uygulamaların hepsini kapat", detail: "\(open.count) uygulama", icon: .symbol("xmark.circle"), score: 205) { m in m.close(); Self.close(open) }]
+            return [Hit(id: "quit:all", title: L("Açık uygulamaların hepsini kapat"), detail: L("\(open.count) uygulama"), icon: .symbol("xmark.circle"), score: 205) { m in m.close(); Self.close(open) }]
         case .some(let name):
             return open.compactMap { a -> Hit? in
                 let n = a.localizedName ?? "", s = name.isEmpty ? 1 : Self.score(name, Self.fold(n))
                 guard s > 0 else { return nil }
-                return Hit(id: "quit:\(a.processIdentifier)", title: "\(n) uygulamasını kapat", detail: "Çalışıyor", icon: .app(a.bundleURL?.path ?? "/"), score: 190 + s / 20) { m in m.close(); Self.close([a]) }
+                return Hit(id: "quit:\(a.processIdentifier)", title: L("\(n) uygulamasını kapat"), detail: L("Çalışıyor"), icon: .app(a.bundleURL?.path ?? "/"), score: 190 + s / 20) { m in m.close(); Self.close([a]) }
             }.sorted { $0.score > $1.score }
         }
     }
@@ -205,17 +205,17 @@ final class Search: ObservableObject {
             // Whatever is still here is most likely asking something.
             let left = list.filter { !$0.isTerminated }
             left.first?.activate()
-            let text = left.isEmpty ? (list.count == 1 ? "\(list[0].localizedName ?? "Uygulama") kapandı" : "\(list.count) uygulama kapandı")
-                : left.count == 1 ? "\(left[0].localizedName ?? "Uygulama") yanıtını bekliyor" : "\(left.count) uygulama hâlâ açık"
+            let text = left.isEmpty ? (list.count == 1 ? L("\(list[0].localizedName ?? L("Uygulama")) kapandı") : L("\(list.count) uygulama kapandı"))
+                : left.count == 1 ? L("\(left[0].localizedName ?? L("Uygulama")) yanıtını bekliyor") : L("\(left.count) uygulama hâlâ açık")
             Activities.shared.show(.message(icon: left.isEmpty ? "checkmark.circle.fill" : "questionmark.circle.fill", text: text), for: 2.4)
         }
     }
 
     private func appHit(_ a: App) -> Hit {
-        Hit(id: "app:" + a.path, title: a.name, detail: "Uygulama", icon: .app(a.path)) { m in Dock.shared.launch(a.path); m.dismiss() }
+        Hit(id: "app:" + a.path, title: a.name, detail: L("Uygulama"), icon: .app(a.path)) { m in Dock.shared.launch(a.path); m.dismiss() }
     }
     private func pinHit(_ p: Pin) -> Hit {
-        Hit(id: "pin:" + p.id, title: p.name, detail: ["app": "Şerit", "tab": "Sabit sekme", "whatsapp": "WhatsApp sohbeti", "space": "Çalışma alanı"][p.kind.rawValue] ?? "", icon: .pin(p)) { m in Dock.shared.open(p); m.dismiss() }
+        Hit(id: "pin:" + p.id, title: p.name, detail: ["app": L("Şerit"), "tab": L("Sabit sekme"), "whatsapp": L("WhatsApp sohbeti"), "space": L("Çalışma alanı")][p.kind.rawValue] ?? "", icon: .pin(p)) { m in Dock.shared.open(p); m.dismiss() }
     }
 
     func move(_ d: Int) { if !hits.isEmpty { selection = min(max(0, selection + d), hits.count - 1) } }
@@ -248,9 +248,9 @@ struct SearchPane: View {
             HStack(spacing: 8) {
                 Image(systemName: "magnifyingglass").font(.system(size: 16, weight: .medium)).foregroundStyle(Theme.secondary)
                 TextField("", text: $search.query).textFieldStyle(.plain).font(.system(size: 18)).focused($focused)
-                    .modifier(Hint(text: "Uygulama, dosya, sekme ara ya da hesapla", shown: search.query.isEmpty)).accessibilityLabel("Her yerde ara")
-                if search.askChrome { Button("Chrome Sekmelerini de Ara") { search.loadTabs(ask: true) }.buttonStyle(PillButton()) }
-                IconButton(icon: "xmark", label: "Aramayı kapat", size: 26, glyph: 11) { model.adding = nil }
+                    .modifier(Hint(text: L("Uygulama, dosya, sekme ara ya da hesapla"), shown: search.query.isEmpty)).accessibilityLabel(L("Her yerde ara"))
+                if search.askChrome { Button(L("Chrome Sekmelerini de Ara")) { search.loadTabs(ask: true) }.buttonStyle(PillButton()) }
+                IconButton(icon: "xmark", label: L("Aramayı kapat"), size: 26, glyph: 11) { model.adding = nil }
             }
             .padding(.leading, 14).padding(.trailing, 6).frame(height: 40).background(Capsule().fill(Theme.card))
             ScrollViewReader { reader in
@@ -297,10 +297,10 @@ struct SearchPane: View {
             .buttonStyle(.plain).accessibilityAddTraits(selected ? .isSelected : [])
             .contextMenu {
                 if let p = hit.path {
-                    Button("Aç", action: run)
-                    Button("Finder'da Göster") { NSWorkspace.shared.activateFileViewerSelecting([URL(fileURLWithPath: p)]) }
-                    Button("Rafa Koy") { Shelf.shared.add([URL(fileURLWithPath: p)]) }
-                    Button("Yolu Kopyala") { Clipboard.shared.write(p) }
+                    Button(L("Aç"), action: run)
+                    Button(L("Finder'da Göster")) { NSWorkspace.shared.activateFileViewerSelecting([URL(fileURLWithPath: p)]) }
+                    Button(L("Rafa Koy")) { Shelf.shared.add([URL(fileURLWithPath: p)]) }
+                    Button(L("Yolu Kopyala")) { Clipboard.shared.write(p) }
                 }
             }
         }

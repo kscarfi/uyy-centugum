@@ -195,7 +195,7 @@ final class SystemControls: ObservableObject {
             let hex = String(format: "#%02X%02X%02X", Int(round(c.redComponent * 255)), Int(round(c.greenComponent * 255)), Int(round(c.blueComponent * 255)))
             NSPasteboard.general.clearContents()
             NSPasteboard.general.setString(hex, forType: .string)
-            Activities.shared.show(.message(icon: "eyedropper", text: "\(hex) kopyalandı"), for: 2.5)
+            Activities.shared.show(.message(icon: "eyedropper", text: L("\(hex) kopyalandı")), for: 2.5)
         }
     }
 

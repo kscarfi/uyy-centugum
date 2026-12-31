@@ -47,7 +47,7 @@ final class Meetings: ObservableObject {
         if new != old {
             phase = new
             if case .soon(let i, false)? = new, old?.item.id != i.id {
-                Activities.shared.show(.message(icon: "calendar", text: "\(i.title), \(max(1, Int((i.start.timeIntervalSinceNow / 60).rounded()))) dk sonra"), for: 5)
+                Activities.shared.show(.message(icon: "calendar", text: L("\(i.title), \(max(1, Int((i.start.timeIntervalSinceNow / 60).rounded()))) dk sonra")), for: 5)
             }
         }
         let next = Self.boundary(items, after: now), day = Calendar.current.startOfDay(for: now)
@@ -154,7 +154,7 @@ final class CodeAlerts: ObservableObject {
     /// Returns a message when it could not be done. The file is left alone if it cannot be read.
     func set(_ want: Bool) -> String? {
         let fm = FileManager.default
-        guard let old = Self.read(), let new = Self.merged(old, adding: want) else { return "Claude Code ayar dosyası okunamadı, bir şey değiştirilmedi." }
+        guard let old = Self.read(), let new = Self.merged(old, adding: want) else { return L("Claude Code ayar dosyası okunamadı, bir şey değiştirilmedi.") }
         do {
             if want {
                 try fm.createDirectory(at: Self.folder, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
@@ -171,7 +171,7 @@ final class CodeAlerts: ObservableObject {
             try JSONSerialization.data(withJSONObject: new, options: [.prettyPrinted, .withoutEscapingSlashes, .sortedKeys]).write(to: file, options: .atomic)
             try? fm.setAttributes([.posixPermissions: mode], ofItemAtPath: file.path)
             if !want { try? fm.removeItem(at: Self.script) }
-        } catch { return "Claude Code ayarı değiştirilemedi: \(error.localizedDescription)" }
+        } catch { return L("Claude Code ayarı değiştirilemedi: \(error.localizedDescription)") }
         update()
         return nil
     }
@@ -228,7 +228,7 @@ final class CodeAlerts: ObservableObject {
         case "Stop":
             let took = started.removeValue(forKey: session).map { now.timeIntervalSince($0) } ?? .infinity
             if took >= Self.long { say("checkmark.circle.fill", "bitti", session, cwd) }
-        case "Notification": say("hand.raised.fill", "onay bekliyor", session, cwd)
+        case "Notification": say("hand.raised.fill", L("onay bekliyor"), session, cwd)
         default: break
         }
     }

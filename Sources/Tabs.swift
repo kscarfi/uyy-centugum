@@ -19,8 +19,8 @@ struct MediaTab: View {
                 .buttonStyle(.press)
                 .animation(Motion.tab, value: t.playing)
                 .animation(.easeOut(duration: 0.3), value: media.artwork)
-                .help(media.playerName.map { "\($0) uygulamasını aç" } ?? "")
-                .accessibilityLabel(media.playerName.map { "\($0) uygulamasını aç" } ?? "Oynatıcıyı aç")
+                .help(media.playerName.map { L("\($0) uygulamasını aç") } ?? "")
+                .accessibilityLabel(media.playerName.map { L("\($0) uygulamasını aç") } ?? L("Oynatıcıyı aç"))
                 VStack(alignment: .leading, spacing: 0) {
                     Text(t.title).font(.title2.weight(.semibold)).lineLimit(1).help(t.title).contentTransition(.opacity)
                     Text([t.artist, media.playerName ?? ""].filter { !$0.isEmpty }.joined(separator: " · ")).font(.body).foregroundStyle(Theme.secondary).lineLimit(1).padding(.top, 2)
@@ -28,14 +28,14 @@ struct MediaTab: View {
                     if t.duration > 0 { Scrubber(track: t) }
                     HStack(spacing: 18) {
                         Spacer()
-                        SkipButton(icon: "backward.fill", label: "Önceki") { media.previous() }
+                        SkipButton(icon: "backward.fill", label: L("Önceki")) { media.previous() }
                         Button { media.toggle() } label: {
                             Image(systemName: t.playing ? "pause.fill" : "play.fill").font(.system(size: 32)).contentTransition(.symbolEffect(.replace.downUp))
                                 .frame(width: 54, height: 48).contentShape(Rectangle())
                         }
                         .buttonStyle(.press).keyboardShortcut(.space, modifiers: [])
-                        .help(t.playing ? "Duraklat" : "Çal").accessibilityLabel(t.playing ? "Duraklat" : "Çal")
-                        SkipButton(icon: "forward.fill", label: "Sonraki") { media.next() }
+                        .help(t.playing ? L("Duraklat") : L("Çal")).accessibilityLabel(t.playing ? L("Duraklat") : L("Çal"))
+                        SkipButton(icon: "forward.fill", label: L("Sonraki")) { media.next() }
                         Spacer()
                     }
                     Spacer(minLength: 4)
@@ -46,13 +46,13 @@ struct MediaTab: View {
             .animation(.easeOut(duration: 0.25), value: t.title)
             .frame(maxHeight: .infinity)
         } else if media.failed {
-            Empty(icon: "exclamationmark.triangle", title: "Oynatıcıya bağlanılamadı", detail: "macOS çalan medyayı paylaşmadı.") {
-                Button("Tekrar Dene") { media.retry() }.buttonStyle(PillButton())
+            Empty(icon: "exclamationmark.triangle", title: L("Oynatıcıya bağlanılamadı"), detail: L("macOS çalan medyayı paylaşmadı.")) {
+                Button(L("Tekrar Dene")) { media.retry() }.buttonStyle(PillButton())
             }
         } else {
-            Empty(icon: "music.note", title: "Şu an bir şey çalmıyor", detail: "Spotify, Müzik ya da tarayıcıda bir şey başlatınca burada görünür.") {
+            Empty(icon: "music.note", title: L("Şu an bir şey çalmıyor"), detail: L("Spotify, Müzik ya da tarayıcıda bir şey başlatınca burada görünür.")) {
                 if let p = ["com.spotify.client", "com.apple.Music"].lazy.compactMap({ NSWorkspace.shared.urlForApplication(withBundleIdentifier: $0) }).first {
-                    Button(p.path.contains("Spotify") ? "Spotify'ı Aç" : "Müzik'i Aç") { Dock.shared.launch(p.path); model.dismiss() }.buttonStyle(PillButton())
+                    Button(p.path.contains("Spotify") ? L("Spotify'ı Aç") : L("Müzik'i Aç")) { Dock.shared.launch(p.path); model.dismiss() }.buttonStyle(PillButton())
                 }
             }
         }
@@ -78,7 +78,7 @@ private struct Scrubber: View {
         TimelineView(.periodic(from: .now, by: track.playing ? 0.5 : 60)) { ctx in
             let pos = preview ?? track.position(at: ctx.date)
             VStack(spacing: 0) {
-                BarSlider(label: "Konum", value: pos / track.duration, height: 6, spoken: "\(clock(pos)) / \(clock(track.duration))",
+                BarSlider(label: L("Konum"), value: pos / track.duration, height: 6, spoken: "\(clock(pos)) / \(clock(track.duration))",
                           onEnd: { Media.shared.seek(to: $0 * track.duration); preview = nil }) { preview = $0 * track.duration }
                 HStack { Text(clock(pos)); Spacer(); Text("-" + clock(track.duration - pos)) }
                     .font(.callout).monospacedDigit().foregroundStyle(Theme.secondary).padding(.top, -3).accessibilityHidden(true)
@@ -91,9 +91,9 @@ private struct VolumeRow: View {
     @ObservedObject private var s = SystemControls.shared
     var body: some View {
         HStack(spacing: 8) {
-            IconButton(icon: s.muted || s.volume == 0 ? "speaker.slash.fill" : "speaker.wave.2.fill", label: s.muted ? "Sesi aç" : "Sesi kapat") { s.toggleMute() }
-            if s.canSetVolume { BarSlider(label: "Ses", value: s.muted ? 0 : Double(s.volume), height: 6) { s.setVolume(Float($0)) } }
-            else { Text("Bu çıkışın sesi kendi düğmesinden ayarlanır").font(.callout).foregroundStyle(Theme.secondary); Spacer() }
+            IconButton(icon: s.muted || s.volume == 0 ? "speaker.slash.fill" : "speaker.wave.2.fill", label: s.muted ? L("Sesi aç") : L("Sesi kapat")) { s.toggleMute() }
+            if s.canSetVolume { BarSlider(label: L("Ses"), value: s.muted ? 0 : Double(s.volume), height: 6) { s.setVolume(Float($0)) } }
+            else { Text(L("Bu çıkışın sesi kendi düğmesinden ayarlanır")).font(.callout).foregroundStyle(Theme.secondary); Spacer() }
             OutputMenu()
         }
     }
@@ -104,7 +104,7 @@ private struct OutputMenu: View {
     var body: some View {
         let current = s.outputs.first { $0.id == s.outputID }
         Menu {
-            Section("Ses çıkışı") {
+            Section(L("Ses çıkışı")) {
                 ForEach(s.outputs) { o in
                     Button { s.selectOutput(o.id) } label: { Label(o.id == s.outputID ? "✓ \(o.name)" : o.name, systemImage: o.icon) }
                 }
@@ -113,8 +113,8 @@ private struct OutputMenu: View {
             Image(systemName: current?.icon ?? "hifispeaker").font(.system(size: 13, weight: .medium))
         }
         .menuStyle(.borderlessButton).menuIndicator(.hidden).fixedSize().frame(width: 28, height: 26)
-        .help("Ses çıkışı: \(current?.name ?? "yok")")
-        .accessibilityLabel("Ses çıkışı, \(current?.name ?? "yok")")
+        .help(L("Ses çıkışı: \(current?.name ?? "yok")"))
+        .accessibilityLabel(L("Ses çıkışı, \(current?.name ?? "yok")"))
     }
 }
 
@@ -135,7 +135,7 @@ struct ClipboardTab: View {
     var body: some View {
         VStack(spacing: 10) {
             HStack(spacing: 8) {
-                Choice(options: [("Geçmiş", false), ("Hazır", true)], value: $showSnippets).padding(2).background(Capsule().fill(Theme.card))
+                Choice(options: [(L("Geçmiş"), false), (L("Hazır"), true)], value: $showSnippets).padding(2).background(Capsule().fill(Theme.card))
                 HStack(spacing: 6) {
                     Image(systemName: "magnifyingglass").foregroundStyle(Theme.secondary)
                     if !showSnippets, let f = board.filter {
@@ -143,47 +143,47 @@ struct ClipboardTab: View {
                             HStack(spacing: 4) { FilterIcon(filter: f); Text(f.title).lineLimit(1).frame(maxWidth: 110); Image(systemName: "xmark").font(.system(size: 8, weight: .bold)).foregroundStyle(Theme.secondary) }
                                 .font(.callout.weight(.medium)).fixedSize().padding(.horizontal, 7).frame(height: 20).background(Capsule().fill(Color.accentColor.opacity(0.75))).contentShape(Capsule())
                         }
-                        .buttonStyle(.press).padding(.leading, -2).help("Süzgeci kaldır").accessibilityLabel("\(f.title) süzgecini kaldır").transition(.pop)
+                        .buttonStyle(.press).padding(.leading, -2).help(L("Süzgeci kaldır")).accessibilityLabel(L("\(f.title) süzgecini kaldır")).transition(.pop)
                     }
-                    TextField("", text: $board.query).textFieldStyle(.plain).modifier(Hint(text: showSnippets ? "Hazır metinlerde ara" : "Panoda ara", shown: board.query.isEmpty)).focused($searching).accessibilityLabel("Panoda ara")
-                    if !board.query.isEmpty { IconButton(icon: "xmark.circle.fill", label: "Aramayı temizle", size: 20, glyph: 12) { board.query = "" } }
+                    TextField("", text: $board.query).textFieldStyle(.plain).modifier(Hint(text: showSnippets ? L("Hazır metinlerde ara") : L("Panoda ara"), shown: board.query.isEmpty)).focused($searching).accessibilityLabel(L("Panoda ara"))
+                    if !board.query.isEmpty { IconButton(icon: "xmark.circle.fill", label: L("Aramayı temizle"), size: 20, glyph: 12) { board.query = "" } }
                     if !showSnippets, !board.items.isEmpty { filters }
                 }
                 .font(.body).padding(.horizontal, 10).frame(height: 28)
                 .background(Capsule().fill(Theme.card))
                 if showSnippets {
-                    Button("Yeni") { model.adding = .snippet(nil) }.buttonStyle(PillButton())
+                    Button(L("Yeni")) { model.adding = .snippet(nil) }.buttonStyle(PillButton())
                 } else {
                 if board.deleted != nil && !confirmClear {
-                    Text("Silindi").font(.callout).foregroundStyle(Theme.secondary)
-                    Button("Geri Al") { board.undoDelete() }.buttonStyle(PillButton())
+                    Text(L("Silindi")).font(.callout).foregroundStyle(Theme.secondary)
+                    Button(L("Geri Al")) { board.undoDelete() }.buttonStyle(PillButton())
                 }
                 if confirmClear {
-                    Text("Sabitlenenler kalır").font(.callout).foregroundStyle(Theme.secondary)
-                    Button("Hepsini Sil") { board.clearUnpinned(); confirmClear = false }.buttonStyle(PillButton(prominent: true))
-                    Button("Vazgeç") { confirmClear = false }.buttonStyle(PillButton())
+                    Text(L("Sabitlenenler kalır")).font(.callout).foregroundStyle(Theme.secondary)
+                    Button(L("Hepsini Sil")) { board.clearUnpinned(); confirmClear = false }.buttonStyle(PillButton(prominent: true))
+                    Button(L("Vazgeç")) { confirmClear = false }.buttonStyle(PillButton())
                 } else {
-                    IconButton(icon: "list.number", label: queue.active ? "Sıralı yapıştırmayı bitir" : "Sıralı yapıştırma: birkaç şey kopyala, sırayla yapıştır (⌃⌥S)", active: queue.active, size: 28, glyph: 14) { queue.toggle(); if queue.active { model.dismiss() } }
-                    IconButton(icon: settings.clipPaused ? "play.circle" : "pause.circle", label: settings.clipPaused ? "Kaydetmeye devam et" : "Kaydı duraklat", active: settings.clipPaused, size: 28, glyph: 15) { settings.clipPaused.toggle() }
-                    IconButton(icon: "trash", label: "Geçmişi temizle", size: 28) { confirmClear = true }.disabled(board.items.allSatisfy(\.pinned))
+                    IconButton(icon: "list.number", label: queue.active ? L("Sıralı yapıştırmayı bitir") : L("Sıralı yapıştırma: birkaç şey kopyala, sırayla yapıştır (⌃⌥S)"), active: queue.active, size: 28, glyph: 14) { queue.toggle(); if queue.active { model.dismiss() } }
+                    IconButton(icon: settings.clipPaused ? "play.circle" : "pause.circle", label: settings.clipPaused ? L("Kaydetmeye devam et") : L("Kaydı duraklat"), active: settings.clipPaused, size: 28, glyph: 15) { settings.clipPaused.toggle() }
+                    IconButton(icon: "trash", label: L("Geçmişi temizle"), size: 28) { confirmClear = true }.disabled(board.items.allSatisfy(\.pinned))
                 }
                 }
             }
             if queue.active {
-                HStack { Image(systemName: "list.number"); Text(queue.items.isEmpty ? "Sırayla kopyala, sonra ⌘V ile aynı sırada yapıştır." : "Sırada \(queue.items.count) öğe var. ⌘V sıradakini yapıştırır."); Spacer(); Button("Bitir") { queue.stop() }.buttonStyle(.plain).fontWeight(.semibold) }
+                HStack { Image(systemName: "list.number"); Text(queue.items.isEmpty ? L("Sırayla kopyala, sonra ⌘V ile aynı sırada yapıştır.") : L("Sırada \(queue.items.count) öğe var. ⌘V sıradakini yapıştırır.")); Spacer(); Button(L("Bitir")) { queue.stop() }.buttonStyle(.plain).fontWeight(.semibold) }
                     .font(.callout).foregroundStyle(.yellow)
             }
             if settings.clipPaused {
-                HStack { Image(systemName: "pause.circle.fill"); Text("Kayıt duraklatıldı. Yeni kopyaladıkların eklenmiyor.") }
+                HStack { Image(systemName: "pause.circle.fill"); Text(L("Kayıt duraklatıldı. Yeni kopyaladıkların eklenmiyor.")) }
                     .font(.callout).foregroundStyle(Theme.warn).frame(maxWidth: .infinity, alignment: .leading)
             }
             if showSnippets { snippets }
             else if board.items.isEmpty {
-                Empty(icon: "doc.on.clipboard", title: "Pano geçmişi boş", detail: "Kopyaladığın metin, görsel ve dosyalar burada birikir.\nParola yöneticilerinin gizli işaretlediği içerik kaydedilmez.")
+                Empty(icon: "doc.on.clipboard", title: L("Pano geçmişi boş"), detail: L("Kopyaladığın metin, görsel ve dosyalar burada birikir.\nParola yöneticilerinin gizli işaretlediği içerik kaydedilmez."))
             } else if board.filtered.isEmpty, board.query.isEmpty, let f = board.filter {
-                Empty(icon: f.icon, title: "\(f.title) boş", detail: "Bu süzgece uyan bir şey kopyalamadın.") { Button("Hepsini Göster") { board.filter = nil }.buttonStyle(PillButton()) }
+                Empty(icon: f.icon, title: L("\(f.title) boş"), detail: L("Bu süzgece uyan bir şey kopyalamadın.")) { Button(L("Hepsini Göster")) { board.filter = nil }.buttonStyle(PillButton()) }
             } else if board.filtered.isEmpty {
-                Empty(icon: "magnifyingglass", title: "Sonuç yok", detail: "“\(board.query)” ile eşleşen bir şey kopyalamadın.")
+                Empty(icon: "magnifyingglass", title: L("Sonuç yok"), detail: L("“\(board.query)” ile eşleşen bir şey kopyalamadın."))
             } else {
                 ScrollViewReader { reader in
                 ScrollView {
@@ -200,7 +200,7 @@ struct ClipboardTab: View {
                 .scrollTargetBehavior(.viewAligned).scrollIndicators(.never)
                 .overlay(alignment: .bottom) {
                     if below, board.filtered.count > 8 {
-                        HStack(spacing: 4) { Image(systemName: "chevron.down").font(.system(size: 9, weight: .bold)); Text("\(board.filtered.count - 8) öğe daha") }
+                        HStack(spacing: 4) { Image(systemName: "chevron.down").font(.system(size: 9, weight: .bold)); Text(L("\(board.filtered.count - 8) öğe daha")) }
                             .font(.callout.weight(.medium)).padding(.horizontal, 10).frame(height: 22).background(Capsule().fill(Color(white: 0.24))).overlay(Capsule().strokeBorder(.white.opacity(0.14)))
                             .shadow(color: .black.opacity(0.5), radius: 6, y: 2).padding(.bottom, 4).allowsHitTesting(false).accessibilityHidden(true).transition(.pop)
                     }
@@ -220,25 +220,25 @@ struct ClipboardTab: View {
 
     private var filters: some View {
         Menu {
-            Picker("Göster", selection: $board.filter) {
-                Text("Hepsi").tag(Clipboard.Filter?.none)
+            Picker(L("Göster"), selection: $board.filter) {
+                Text(L("Hepsi")).tag(Clipboard.Filter?.none)
                 ForEach([Clip.Kind.image, .link, .text, .files, .color], id: \.self) { k in let f = Clipboard.Filter.kind(k); Label(f.title, systemImage: f.icon).tag(Optional(f)) }
             }
             .pickerStyle(.inline)
             if !board.sources.isEmpty {
-                Picker("Kopyalandığı uygulama", selection: $board.filter) { ForEach(board.sources, id: \.self) { id in let f = Clipboard.Filter.app(id); Label { Text(f.title) } icon: { FilterIcon(filter: f) }.tag(Optional(f)) } }.pickerStyle(.inline)
+                Picker(L("Kopyalandığı uygulama"), selection: $board.filter) { ForEach(board.sources, id: \.self) { id in let f = Clipboard.Filter.app(id); Label { Text(f.title) } icon: { FilterIcon(filter: f) }.tag(Optional(f)) } }.pickerStyle(.inline)
             }
         } label: { Image(systemName: "line.3.horizontal.decrease").font(.system(size: 12, weight: .medium)) }
             .menuStyle(.borderlessButton).menuIndicator(.hidden).fixedSize().frame(width: 22, height: 22)
-            .help("Türe ya da uygulamaya göre süz").accessibilityLabel("Panoyu süz")
+            .help(L("Türe ya da uygulamaya göre süz")).accessibilityLabel(L("Panoyu süz"))
     }
 
     @ViewBuilder private var snippets: some View {
         let q = Search.fold(board.query), found = settings.snippets.filter { q.isEmpty || Search.score(q, Search.fold($0.name + " " + $0.text)) > 0 }
         if settings.snippets.isEmpty {
-            Empty(icon: "text.quote", title: "Sık yazdıkların burada dursun", detail: "Adresin, hazır yanıtların, prompt'ların. Tıklayınca kopyalanır.") { Button("Hazır Metin Ekle") { model.adding = .snippet(nil) }.buttonStyle(PillButton(prominent: true)) }
+            Empty(icon: "text.quote", title: L("Sık yazdıkların burada dursun"), detail: L("Adresin, hazır yanıtların, prompt'ların. Tıklayınca kopyalanır.")) { Button(L("Hazır Metin Ekle")) { model.adding = .snippet(nil) }.buttonStyle(PillButton(prominent: true)) }
         } else if found.isEmpty {
-            Empty(icon: "magnifyingglass", title: "Sonuç yok", detail: "“\(board.query)” ile eşleşen hazır metin yok.")
+            Empty(icon: "magnifyingglass", title: L("Sonuç yok"), detail: L("“\(board.query)” ile eşleşen hazır metin yok."))
         } else {
             ScrollView { LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 10), count: 3), spacing: 10) { ForEach(found) { SnippetCard(snippet: $0, model: model) } }.padding(.bottom, 14).animation(Motion.tab, value: settings.snippets) }
                 .modifier(FadingScroll())
@@ -248,7 +248,7 @@ struct ClipboardTab: View {
     private func use(_ c: Clip, plain: Bool) {
         board.copy(c, plain: plain)
         Haptic.tap()
-        NSAccessibility.post(element: NSApp as Any, notification: .announcementRequested, userInfo: [.announcement: "Kopyalandı", .priority: NSAccessibilityPriorityLevel.high.rawValue])
+        NSAccessibility.post(element: NSApp as Any, notification: .announcementRequested, userInfo: [.announcement: L("Kopyalandı"), .priority: NSAccessibilityPriorityLevel.high.rawValue])
         ClipPreview.hover(c, false, model: model)
         if settings.autoPaste && Access.trusted() {
             model.close() // the front app must have the keyboard back before pasting
@@ -256,7 +256,7 @@ struct ClipboardTab: View {
         } else if model.keyboard || model.hasKeyboard(), !model.pinned {
             // Give the keyboard back at once, so an immediate ⌘V reaches the user's own app.
             model.close()
-            Activities.shared.show(.message(icon: "checkmark.circle.fill", text: "Kopyalandı"), for: 1.2)
+            Activities.shared.show(.message(icon: "checkmark.circle.fill", text: L("Kopyalandı")), for: 1.2)
         } else {
             copied = c.id
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.7) { copied = nil; model.dismiss() }
@@ -288,7 +288,7 @@ private struct ClipCard: View {
             ZStack(alignment: .topLeading) {
                 content
                 if copied {
-                    Label("Kopyalandı", systemImage: "checkmark").labelStyle(TightLabel(spacing: 5)).font(.callout.weight(.semibold))
+                    Label(L("Kopyalandı"), systemImage: "checkmark").labelStyle(TightLabel(spacing: 5)).font(.callout.weight(.semibold))
                         .frame(maxWidth: .infinity, maxHeight: .infinity).background(Color.black.opacity(0.78))
                 }
             }
@@ -308,8 +308,8 @@ private struct ClipCard: View {
         .overlay(alignment: .topTrailing) {
             if (hover || clip.pinned) && !copied {
                 HStack(spacing: 0) {
-                    IconButton(icon: clip.pinned ? "pin.fill" : "pin", label: clip.pinned ? "Sabitlemeyi kaldır" : "Üstte sabitle", active: clip.pinned, size: 24, glyph: 11) { board.togglePin(clip) }
-                    if hover { IconButton(icon: "xmark", label: "Sil", size: 24, glyph: 11) { board.delete(clip) } }
+                    IconButton(icon: clip.pinned ? "pin.fill" : "pin", label: clip.pinned ? L("Sabitlemeyi kaldır") : L("Üstte sabitle"), active: clip.pinned, size: 24, glyph: 11) { board.togglePin(clip) }
+                    if hover { IconButton(icon: "xmark", label: L("Sil"), size: 24, glyph: 11) { board.delete(clip) } }
                 }
                 .background(Capsule().fill(Color.black.opacity(0.75))).padding(4)
             }
@@ -317,35 +317,35 @@ private struct ClipCard: View {
         .onHover { hover = $0; ClipPreview.hover(clip, $0, model: model) }
         .animation(Motion.quick, value: hover).animation(Motion.quick, value: copied)
         .onDrag { board.provider(clip) }
-        .help(ClipPreview.worth(clip) && Settings.shared.previews ? "" : clip.kind == .image ? "Kopyala" : String(clip.label.prefix(400)))
-        .accessibilityLabel("\(clip.label.prefix(120))\(clip.pinned ? ", sabitlendi" : "")")
-        .accessibilityHint("Yeniden kopyalar")
-        .accessibilityAction(named: clip.pinned ? "Sabitlemeyi kaldır" : "Üstte sabitle") { board.togglePin(clip) }
-        .accessibilityAction(named: "Sil") { board.delete(clip) }
+        .help(ClipPreview.worth(clip) && Settings.shared.previews ? "" : clip.kind == .image ? L("Kopyala") : String(clip.label.prefix(400)))
+        .accessibilityLabel("\(clip.label.prefix(120))\(clip.pinned ? L(", sabitlendi") : "")")
+        .accessibilityHint(L("Yeniden kopyalar"))
+        .accessibilityAction(named: clip.pinned ? L("Sabitlemeyi kaldır") : L("Üstte sabitle")) { board.togglePin(clip) }
+        .accessibilityAction(named: L("Sil")) { board.delete(clip) }
         .contextMenu {
-            Button("Kopyala") { use(false) }
-            if clip.rtf != nil || clip.html != nil { Button("Biçimsiz Kopyala") { use(true) } }
-            if clip.kind == .link, let u = URL(string: clip.text.trimmingCharacters(in: .whitespacesAndNewlines)) { Button("Bağlantıyı Aç") { NSWorkspace.shared.open(u); model.dismiss() } }
-            if board.imageURL(clip) != nil { Button("Görseldeki Metni Kopyala") { board.copyText(in: clip); model.dismiss() } }
-            if let u = board.imageURL(clip) { Button("Önizleme'de Aç") { NSWorkspace.shared.open(u); model.dismiss() } }
-            if clip.kind == .files { Button("Finder'da Göster") { NSWorkspace.shared.activateFileViewerSelecting(clip.paths.map { URL(fileURLWithPath: $0) }); model.dismiss() } }
-            if clip.kind == .files { Button("Rafa Koy") { Shelf.shared.add(clip.paths.map { URL(fileURLWithPath: $0) }) } }
+            Button(L("Kopyala")) { use(false) }
+            if clip.rtf != nil || clip.html != nil { Button(L("Biçimsiz Kopyala")) { use(true) } }
+            if clip.kind == .link, let u = URL(string: clip.text.trimmingCharacters(in: .whitespacesAndNewlines)) { Button(L("Bağlantıyı Aç")) { NSWorkspace.shared.open(u); model.dismiss() } }
+            if board.imageURL(clip) != nil { Button(L("Görseldeki Metni Kopyala")) { board.copyText(in: clip); model.dismiss() } }
+            if let u = board.imageURL(clip) { Button(L("Önizleme'de Aç")) { NSWorkspace.shared.open(u); model.dismiss() } }
+            if clip.kind == .files { Button(L("Finder'da Göster")) { NSWorkspace.shared.activateFileViewerSelecting(clip.paths.map { URL(fileURLWithPath: $0) }); model.dismiss() } }
+            if clip.kind == .files { Button(L("Rafa Koy")) { Shelf.shared.add(clip.paths.map { URL(fileURLWithPath: $0) }) } }
             if [.text, .link].contains(clip.kind) {
-                Menu(Access.trusted() ? "Dönüştürüp Yapıştır" : "Dönüştürüp Kopyala") {
+                Menu(Access.trusted() ? L("Dönüştürüp Yapıştır") : L("Dönüştürüp Kopyala")) {
                     ForEach(TextChange.allCases) { t in Button(t.name) { board.deliver(t.apply(clip.text), model, paste: true) } }
                 }
-                Button("Hazır Metin Yap…") { model.draftText = clip.text; model.adding = .snippet(nil) }
-                Menu("Claude ile") {
-                    ForEach([("Özetle", "Şunu kısaca özetle:"), ("Türkçeye Çevir", "Şunu Türkçeye çevir:"), ("İngilizceye Çevir", "Şunu İngilizceye çevir:"), ("Yazımı Düzelt", "Şu metnin yazım ve anlatımını düzelt, anlamını değiştirme:"), ("Açıkla", "Şunu basitçe açıkla:")], id: \.0) { a in
+                Button(L("Hazır Metin Yap…")) { model.draftText = clip.text; model.adding = .snippet(nil) }
+                Menu(L("Claude ile")) {
+                    ForEach([(L("Özetle"), L("Şunu kısaca özetle:")), (L("Türkçeye Çevir"), L("Şunu Türkçeye çevir:")), (L("İngilizceye Çevir"), L("Şunu İngilizceye çevir:")), (L("Yazımı Düzelt"), L("Şu metnin yazım ve anlatımını düzelt, anlamını değiştirme:")), (L("Açıkla"), L("Şunu basitçe açıkla:"))], id: \.0) { a in
                         Button(a.0) { Claude.shared.new(.chat, prompt: a.1 + "\n\n" + clip.text); model.dismiss() }
                     }
                     Divider()
-                    Button("Yeni Sohbette Aç") { Claude.shared.new(.chat, prompt: clip.text); model.dismiss() }
+                    Button(L("Yeni Sohbette Aç")) { Claude.shared.new(.chat, prompt: clip.text); model.dismiss() }
                 }
             }
             Divider()
-            Button(clip.pinned ? "Sabitlemeyi Kaldır" : "Üstte Sabitle") { board.togglePin(clip) }
-            Button("Sil") { board.delete(clip) }
+            Button(clip.pinned ? L("Sabitlemeyi Kaldır") : L("Üstte Sabitle")) { board.togglePin(clip) }
+            Button(L("Sil")) { board.delete(clip) }
         }
     }
 
@@ -366,7 +366,7 @@ private struct ClipCard: View {
                     Image(nsImage: NSWorkspace.shared.icon(forFile: clip.paths.first ?? "/")).resizable().frame(width: 30, height: 30)
                     Text(clip.label).font(.callout).lineLimit(2)
                 case .link:
-                    Label(URL(string: clip.text.trimmingCharacters(in: .whitespacesAndNewlines))?.host() ?? "Bağlantı", systemImage: "link").labelStyle(TightLabel()).font(.callout).foregroundStyle(Theme.secondary).lineLimit(1)
+                    Label(URL(string: clip.text.trimmingCharacters(in: .whitespacesAndNewlines))?.host() ?? L("Bağlantı"), systemImage: "link").labelStyle(TightLabel()).font(.callout).foregroundStyle(Theme.secondary).lineLimit(1)
                     Text(clip.text).font(.callout).lineLimit(3)
                 default:
                     Text(clip.text.trimmingCharacters(in: .whitespacesAndNewlines).prefix(300)).font(.callout).lineLimit(4)
@@ -401,24 +401,24 @@ struct ControlsTab: View {
             VStack(spacing: 8) {
                 HStack(spacing: 8) {
                     Tile(icon: "wifi", title: "Wi-Fi", on: s.wifi ?? false, tint: .blue, enabled: s.wifi != nil) { s.toggleWifi() }
-                    Tile(icon: "", title: "Bluetooth", on: s.bluetooth ?? false, tint: .blue, enabled: s.bluetooth != nil, note: s.bluetoothAllowed ? nil : "İzin ver") { s.toggleBluetooth() }
-                    Tile(icon: "circle.lefthalf.filled", title: "Koyu Mod", on: s.dark, tint: .indigo) { s.toggleDark() }
+                    Tile(icon: "", title: "Bluetooth", on: s.bluetooth ?? false, tint: .blue, enabled: s.bluetooth != nil, note: s.bluetoothAllowed ? nil : L("İzin ver")) { s.toggleBluetooth() }
+                    Tile(icon: "circle.lefthalf.filled", title: L("Koyu Mod"), on: s.dark, tint: .indigo) { s.toggleDark() }
                     Tile(icon: "moon.fill", title: "Night Shift", on: s.nightShift ?? false, tint: .orange, enabled: s.nightShift != nil) { s.toggleNightShift() }
-                    Tile(icon: "cup.and.saucer.fill", title: "Uyanık Tut", on: s.awake, tint: .orange, help: "Ekran kendiliğinden kapanmaz") { s.toggleAwake() }
-                    Tile(icon: s.micMuted == true ? "mic.slash.fill" : "mic.fill", title: "Mikrofon", on: s.micMuted == true, tint: .red, enabled: s.micMuted != nil, note: s.micMuted == true ? "Sessizde" : nil) { s.toggleMic() }
+                    Tile(icon: "cup.and.saucer.fill", title: L("Uyanık Tut"), on: s.awake, tint: .orange, help: L("Ekran kendiliğinden kapanmaz")) { s.toggleAwake() }
+                    Tile(icon: s.micMuted == true ? "mic.slash.fill" : "mic.fill", title: L("Mikrofon"), on: s.micMuted == true, tint: .red, enabled: s.micMuted != nil, note: s.micMuted == true ? L("Sessizde") : nil) { s.toggleMic() }
                 }
                 HStack(spacing: 8) {
-                    Tile(icon: "camera.viewfinder", title: "Ekran Resmi", help: "Ekran görüntüsü al") { model.close(); s.screenshot() }
-                    Tile(icon: recorder.on ? "stop.fill" : "record.circle", title: "Ekran Kaydı", on: recorder.on, tint: .red, note: recorder.on ? "Bitir" : nil, help: recorder.on ? "Kaydı bitir" : "Bu ekranı kaydet. Film Filmler klasörüne ve Rafa gider") {
+                    Tile(icon: "camera.viewfinder", title: L("Ekran Resmi"), help: L("Ekran görüntüsü al")) { model.close(); s.screenshot() }
+                    Tile(icon: recorder.on ? "stop.fill" : "record.circle", title: L("Ekran Kaydı"), on: recorder.on, tint: .red, note: recorder.on ? L("Bitir") : nil, help: recorder.on ? L("Kaydı bitir") : L("Bu ekranı kaydet. Film Filmler klasörüne ve Rafa gider")) {
                         let id = Notches.shared.current?.displayID, was = recorder.on
                         model.close()
                         // The panel should not be in the first second of the film.
                         DispatchQueue.main.asyncAfter(deadline: .now() + (was ? 0 : 0.6)) { recorder.toggle(display: id) }
                     }
-                    Tile(icon: "web.camera", title: "Ayna", help: "Kameranda nasıl göründüğüne bak") { model.adding = .mirror }
-                    Tile(icon: "eyedropper", title: "Renk Seç", help: "Ekrandan renk seç, kodu kopyalansın") { model.close(); s.pickColor() }
-                    Tile(icon: "display", title: "Ekranı Uyut", help: "Ekranı kapatır, Mac çalışmaya devam eder") { model.close(); s.sleepDisplay() }
-                    Tile(icon: "lock.fill", title: "Kilitle", help: "Ekranı kilitle") { model.close(); s.lock() }
+                    Tile(icon: "web.camera", title: L("Ayna"), help: L("Kameranda nasıl göründüğüne bak")) { model.adding = .mirror }
+                    Tile(icon: "eyedropper", title: L("Renk Seç"), help: L("Ekrandan renk seç, kodu kopyalansın")) { model.close(); s.pickColor() }
+                    Tile(icon: "display", title: L("Ekranı Uyut"), help: L("Ekranı kapatır, Mac çalışmaya devam eder")) { model.close(); s.sleepDisplay() }
+                    Tile(icon: "lock.fill", title: L("Kilitle"), help: L("Ekranı kilitle")) { model.close(); s.lock() }
                 }
             }
             .frame(maxHeight: .infinity)
@@ -432,7 +432,7 @@ struct ControlsTab: View {
     /// The Mac, then what is connected to it.
     private var levels: some View {
         HStack(spacing: 14) {
-            if let b = s.battery { level(b.charging ? "bolt.fill" : "laptopcomputer", "Bu Mac", b.level) }
+            if let b = s.battery { level(b.charging ? "bolt.fill" : "laptopcomputer", L("Bu Mac"), b.level) }
             ForEach(batteries.items.prefix(s.battery == nil ? 4 : 3)) { level($0.icon, $0.name, $0.level) }
         }
         .frame(maxWidth: .infinity)
@@ -441,9 +441,9 @@ struct ControlsTab: View {
         HStack(spacing: 5) {
             Image(systemName: icon).font(.system(size: 11, weight: .medium)).foregroundStyle(Theme.secondary)
             Text(name).foregroundStyle(Theme.secondary).lineLimit(1).truncationMode(.tail)
-            Text("%\(l)").fontWeight(.semibold).monospacedDigit().foregroundStyle(l <= 20 ? Theme.danger : .white).fixedSize()
+            Text(L("%\(l)")).fontWeight(.semibold).monospacedDigit().foregroundStyle(l <= 20 ? Theme.danger : .white).fixedSize()
         }
-        .font(.callout).accessibilityElement(children: .combine).help("\(name): %\(l)")
+        .font(.callout).accessibilityElement(children: .combine).help(L("\(name): %\(l)"))
     }
 
     /// One slider per display, then sound. Beyond four they scroll sideways.
@@ -466,19 +466,19 @@ struct ControlsTab: View {
         Module(padding: 8) {
             VStack(alignment: .leading, spacing: 5) {
                 Text(d.name).font(.callout.weight(.semibold)).lineLimit(1).truncationMode(.middle).frame(height: 16)
-                BarSlider(label: "\(d.name) parlaklığı", value: d.value, height: 22, icon: "sun.max.fill") { displays.set(d.id, $0) }
+                BarSlider(label: L("\(d.name) parlaklığı"), value: d.value, height: 22, icon: "sun.max.fill") { displays.set(d.id, $0) }
             }
         }
-        .help(d.way == .software ? "\(d.name): bu ekran parlaklık komutu almıyor, görüntü karartılır" : d.name)
+        .help(d.way == .software ? L("\(d.name): bu ekran parlaklık komutu almıyor, görüntü karartılır") : d.name)
     }
 
     private var sound: some View {
         Module(padding: 8) {
             VStack(alignment: .leading, spacing: 5) {
-                HStack { Text("Ses").font(.callout.weight(.semibold)); Spacer(); OutputMenu().frame(height: 14) }.frame(height: 16)
+                HStack { Text(L("Ses")).font(.callout.weight(.semibold)); Spacer(); OutputMenu().frame(height: 14) }.frame(height: 16)
                 if s.canSetVolume {
-                    BarSlider(label: "Ses", value: s.muted ? 0 : Double(s.volume), height: 22, icon: s.muted || s.volume == 0 ? "speaker.slash.fill" : "speaker.wave.3.fill") { s.setVolume(Float($0)) }
-                } else { Text("Çıkışın kendi düğmesinden ayarlanır").font(.callout).foregroundStyle(Theme.secondary).lineLimit(2) }
+                    BarSlider(label: L("Ses"), value: s.muted ? 0 : Double(s.volume), height: 22, icon: s.muted || s.volume == 0 ? "speaker.slash.fill" : "speaker.wave.3.fill") { s.setVolume(Float($0)) }
+                } else { Text(L("Çıkışın kendi düğmesinden ayarlanır")).font(.callout).foregroundStyle(Theme.secondary).lineLimit(2) }
             }
         }
     }
@@ -511,8 +511,8 @@ private struct Tile: View {
         .buttonStyle(.press).disabled(!enabled).opacity(enabled ? 1 : 0.4)
         .onHover { hover = $0 }
         .animation(Motion.quick, value: lit).animation(Motion.quick, value: hover)
-        .help(help ?? (on == nil ? title : "\(title): \(!enabled ? "kullanılamıyor" : lit ? "açık" : "kapalı")"))
-        .accessibilityLabel(title).accessibilityValue(on == nil ? "" : lit ? "açık" : "kapalı").accessibilityAddTraits(on == nil ? [] : .isToggle)
+        .help(help ?? (on == nil ? title : "\(title): \(!enabled ? L("kullanılamıyor") : lit ? L("açık") : L("kapalı"))"))
+        .accessibilityLabel(title).accessibilityValue(on == nil ? "" : lit ? L("açık") : L("kapalı")).accessibilityAddTraits(on == nil ? [] : .isToggle)
     }
 }
 
@@ -543,11 +543,11 @@ struct ClaudeTab: View {
             HStack(spacing: 6) {
                 TextField("", text: $claude.draft, axis: .vertical)
                     .textFieldStyle(.plain).font(.system(size: 13)).lineLimit(1...2).focused($typing).onSubmit(send)
-                    .modifier(Hint(text: toCode ? "Claude Code'a ne yaptıralım?" : "Claude'a bir şey sor", shown: claude.draft.isEmpty))
-                    .accessibilityLabel("Claude'a mesaj")
-                IconButton(icon: "arrow.up.circle.fill", label: claude.draft.isEmpty ? "Boş başlat" : "Claude'da aç", active: true, size: 28, glyph: 20, action: send)
+                    .modifier(Hint(text: toCode ? L("Claude Code'a ne yaptıralım?") : L("Claude'a bir şey sor"), shown: claude.draft.isEmpty))
+                    .accessibilityLabel(L("Claude'a mesaj"))
+                IconButton(icon: "arrow.up.circle.fill", label: claude.draft.isEmpty ? L("Boş başlat") : L("Claude'da aç"), active: true, size: 28, glyph: 20, action: send)
             }
-            if claude.installed { Choice(options: [("Sohbet", false), ("Code", true)], value: $toCode).padding(.leading, -8) }
+            if claude.installed { Choice(options: [(L("Sohbet"), false), ("Code", true)], value: $toCode).padding(.leading, -8) }
         }
         .padding(.leading, 12).padding(.trailing, 6).padding(.vertical, 6)
         .background(RoundedRectangle(cornerRadius: Theme.radius, style: .continuous).fill(Theme.card))
@@ -566,9 +566,9 @@ struct ClaudeTab: View {
         if claude.sessions.isEmpty {
             VStack(alignment: .leading, spacing: 2) {
                 HStack {
-                    Text(claude.asked.isEmpty ? "Şunlarla başla" : "Son sorduklarım").font(.callout).foregroundStyle(Theme.secondary)
+                    Text(claude.asked.isEmpty ? L("Şunlarla başla") : L("Son sorduklarım")).font(.callout).foregroundStyle(Theme.secondary)
                     Spacer()
-                    if !claude.asked.isEmpty { IconButton(icon: "xmark", label: "Listeyi temizle", size: 20, glyph: 9) { claude.forgetAsked() } }
+                    if !claude.asked.isEmpty { IconButton(icon: "xmark", label: L("Listeyi temizle"), size: 20, glyph: 9) { claude.forgetAsked() } }
                 }
                 .frame(height: 20)
                 ScrollView {
@@ -582,7 +582,7 @@ struct ClaudeTab: View {
             }
         } else {
             VStack(alignment: .leading, spacing: 2) {
-                Text("Son Code oturumları").font(.callout).foregroundStyle(Theme.secondary)
+                Text(L("Son Code oturumları")).font(.callout).foregroundStyle(Theme.secondary)
                 ScrollView {
                     VStack(spacing: 0) { ForEach(claude.sessions) { s in SessionRow(session: s) { claude.resume(s); model.dismiss() } } }.padding(.bottom, 14)
                 }
@@ -593,10 +593,10 @@ struct ClaudeTab: View {
 
     /// Symbol, name, what goes into the field, and whether the last copied text follows.
     private static let ideas: [(String, String, String, Bool)] = [
-        ("doc.on.clipboard", "Son kopyaladığımı özetle", "Şunu kısaca özetle:", true),
-        ("globe", "Son kopyaladığımı İngilizceye çevir", "Şunu İngilizceye çevir:", true),
-        ("envelope", "E-posta yanıtı yaz", "Şu e-postaya kısa ve kibar bir yanıt yaz:", true),
-        ("list.bullet", "Günümü planla", "Bugün yapacaklarımı önem sırasına koymama yardım et:", false)]
+        ("doc.on.clipboard", L("Son kopyaladığımı özetle"), L("Şunu kısaca özetle:"), true),
+        ("globe", L("Son kopyaladığımı İngilizceye çevir"), L("Şunu İngilizceye çevir:"), true),
+        ("envelope", L("E-posta yanıtı yaz"), L("Şu e-postaya kısa ve kibar bir yanıt yaz:"), true),
+        ("list.bullet", L("Günümü planla"), L("Bugün yapacaklarımı önem sırasına koymama yardım et:"), false)]
     /// Only fills the field; the user reads it and sends it.
     private func fill(_ q: String, clip: Bool = false) {
         let last = clip ? Clipboard.shared.items.first { [.text, .link].contains($0.kind) }?.text : nil
@@ -610,35 +610,35 @@ struct ClaudeTab: View {
             Module(padding: 12) { VStack(alignment: .leading, spacing: 8) {
                 HStack {
                     Glyph(Brand.claude.rawValue, size: 14).foregroundStyle(Brand.claude.tint)
-                    Text("Kullanılan limit").font(.headline)
+                    Text(L("Kullanılan limit")).font(.headline)
                     Spacer()
-                    IconButton(icon: "arrow.up.right", label: "Kullanım sayfasını aç", size: 24, glyph: 11) { claude.openUsagePage(); model.dismiss() }
+                    IconButton(icon: "arrow.up.right", label: L("Kullanım sayfasını aç"), size: 24, glyph: 11) { claude.openUsagePage(); model.dismiss() }
                     if claude.refreshing { ProgressView().controlSize(.small).scaleEffect(0.7).frame(width: 24, height: 24) }
-                    else { IconButton(icon: "arrow.clockwise", label: claude.updated.map { "Yenile. Son güncelleme \($0.formatted(date: .omitted, time: .shortened))" } ?? "Yenile", size: 24, glyph: 11) { claude.refresh() } }
+                    else { IconButton(icon: "arrow.clockwise", label: claude.updated.map { L("Yenile. Son güncelleme \($0.formatted(date: .omitted, time: .shortened))") } ?? L("Yenile"), size: 24, glyph: 11) { claude.refresh() } }
                 }
                 ScrollView { VStack(spacing: 10) { ForEach(claude.limits) { LimitRow(limit: $0) } } }.scrollIndicators(.never)
             } }
         case .unknown, .loading:
-            VStack(spacing: 8) { ProgressView().controlSize(.small); Text("Limitler alınıyor").font(.callout).foregroundStyle(Theme.secondary) }.frame(maxWidth: .infinity, maxHeight: .infinity)
+            VStack(spacing: 8) { ProgressView().controlSize(.small); Text(L("Limitler alınıyor")).font(.callout).foregroundStyle(Theme.secondary) }.frame(maxWidth: .infinity, maxHeight: .infinity)
         case .signedOut:
-            Prompt(title: "Limitlerini burada gör", detail: "Claude Code'a bir kez giriş yap. Tarayıcı açılır, şifren Çentuğum'a gelmez.") {
-                Button("Giriş Yap") { claude.signIn() }.buttonStyle(PillButton(prominent: true))
-                Button("Web'de Gör") { claude.openUsagePage(); model.dismiss() }.buttonStyle(PillButton())
+            Prompt(title: L("Limitlerini burada gör"), detail: L("Claude Code'a bir kez giriş yap. Tarayıcı açılır, şifren Çentuğum'a gelmez.")) {
+                Button(L("Giriş Yap")) { claude.signIn() }.buttonStyle(PillButton(prominent: true))
+                Button(L("Web'de Gör")) { claude.openUsagePage(); model.dismiss() }.buttonStyle(PillButton())
             }
         case .signingIn:
-            Prompt(title: "Tarayıcıda girişi tamamla", detail: "Onayladığında limitlerin burada görünür.") { Button("Vazgeç") { claude.cancelSignIn() }.buttonStyle(PillButton()) }
+            Prompt(title: L("Tarayıcıda girişi tamamla"), detail: L("Onayladığında limitlerin burada görünür.")) { Button(L("Vazgeç")) { claude.cancelSignIn() }.buttonStyle(PillButton()) }
         case .noCLI:
-            Prompt(title: "Claude Code gerekli", detail: "Limitler Claude Code üzerinden okunur. Kurduktan sonra yenile.") {
-                Button("Nasıl Kurulur") { claude.openInstallGuide(); model.dismiss() }.buttonStyle(PillButton(prominent: true))
-                Button("Yenile") { claude.refresh() }.buttonStyle(PillButton())
+            Prompt(title: L("Claude Code gerekli"), detail: L("Limitler Claude Code üzerinden okunur. Kurduktan sonra yenile.")) {
+                Button(L("Nasıl Kurulur")) { claude.openInstallGuide(); model.dismiss() }.buttonStyle(PillButton(prominent: true))
+                Button(L("Yenile")) { claude.refresh() }.buttonStyle(PillButton())
             }
         case .noLimits:
-            Prompt(title: "Limit bilgisi gelmedi", detail: "Bu hesap için plan limiti yok ya da şu an okunamıyor.") {
-                Button("Yenile") { claude.refresh() }.buttonStyle(PillButton())
-                Button("Web'de Gör") { claude.openUsagePage(); model.dismiss() }.buttonStyle(PillButton())
+            Prompt(title: L("Limit bilgisi gelmedi"), detail: L("Bu hesap için plan limiti yok ya da şu an okunamıyor.")) {
+                Button(L("Yenile")) { claude.refresh() }.buttonStyle(PillButton())
+                Button(L("Web'de Gör")) { claude.openUsagePage(); model.dismiss() }.buttonStyle(PillButton())
             }
         case .failed(let why):
-            Prompt(title: "Limitler okunamadı", detail: why) { Button("Tekrar Dene") { claude.refresh() }.buttonStyle(PillButton()) }
+            Prompt(title: L("Limitler okunamadı"), detail: why) { Button(L("Tekrar Dene")) { claude.refresh() }.buttonStyle(PillButton()) }
         }
     }
 
@@ -673,26 +673,26 @@ private struct LimitRow: View {
                 HStack(spacing: 4) {
                     Text(limit.name).font(.callout.weight(.semibold)).lineLimit(1)
                     Spacer(minLength: 2)
-                    Text("%\(limit.percent)").font(.callout.weight(.semibold)).monospacedDigit().contentTransition(.numericText())
+                    Text(L("%\(limit.percent)")).font(.callout.weight(.semibold)).monospacedDigit().contentTransition(.numericText())
                 }
-                Text(resets ?? "Kullanıldı").font(.callout).foregroundStyle(Theme.secondary).lineLimit(1)
+                Text(resets ?? L("Kullanıldı")).font(.callout).foregroundStyle(Theme.secondary).lineLimit(1)
             }
         }
         .animation(Motion.tab, value: limit.percent)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(limit.name)
-        .accessibilityValue("yüzde \(limit.percent) kullanıldı. \(resets ?? "")")
+        .accessibilityValue(L("yüzde \(limit.percent) kullanıldı. \(resets ?? "")"))
     }
     private var resets: String? {
-        guard let d = limit.resets else { return limit.resetText.map { "Yenilenme: \($0)" } }
+        guard let d = limit.resets else { return limit.resetText.map { L("Yenilenme: \($0)") } }
         let time = d.formatted(.dateTime.hour().minute())
         let left = d.timeIntervalSinceNow
-        if left <= 0 { return "Yenilendi" }
+        if left <= 0 { return L("Yenilendi") }
         if left < 86400 {
             let h = Int(left) / 3600, m = Int(left) / 60 % 60
-            return "\(h > 0 ? "\(h) sa " : "")\(m) dk sonra yenilenir"
+            return L("\(h > 0 ? L("\(h) sa ") : "")\(m) dk sonra yenilenir")
         }
-        return "\(d.formatted(.dateTime.weekday(.wide))) \(time) yenilenir"
+        return L("\(d.formatted(.dateTime.weekday(.wide))) \(time) yenilenir")
     }
 }
 

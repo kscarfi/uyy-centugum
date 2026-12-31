@@ -291,7 +291,7 @@ final class DragGhost {
         @ObservedObject var state: State
         var body: some View {
             VStack(spacing: 6) {
-                Text("Kaldır").font(.callout.weight(.medium)).padding(.horizontal, 9).padding(.vertical, 3)
+                Text(L("Kaldır")).font(.callout.weight(.medium)).padding(.horizontal, 9).padding(.vertical, 3)
                     .background(Capsule().fill(Color(white: 0.2))).foregroundStyle(.white)
                     .opacity(state.removing && !state.gone ? 1 : 0).scaleEffect(state.removing ? 1 : 0.8)
                 if let p = state.pin {

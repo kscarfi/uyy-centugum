@@ -30,8 +30,8 @@ final class Shelf: ObservableObject {
         if files.contains(where: { old.contains($0.path) }) { files.removeAll { old.contains($0.path) }; save() }
         loadThumb(u, then: ready)
     }
-    func remove(_ u: URL) { offerUndo("Raftan kaldırıldı"); files.removeAll { $0 == u }; thumbs[u] = nil; save() }
-    func clear() { offerUndo("Raf boşaltıldı"); files = []; thumbs = [:]; save() }
+    func remove(_ u: URL) { offerUndo(L("Raftan kaldırıldı")); files.removeAll { $0 == u }; thumbs[u] = nil; save() }
+    func clear() { offerUndo(L("Raf boşaltıldı")); files = []; thumbs = [:]; save() }
     private func offerUndo(_ text: String) {
         let old = files
         UndoOffer.shared.offer(text) { [weak self] in self?.files = old; self?.save() }
@@ -82,11 +82,11 @@ enum DragFiles {
         let done: String
         if forStrip {
             if let l = link { s.add([l], at: index) } else { s.addApps(f, at: index) }
-            done = "Şeride eklendi"
+            done = L("Şeride eklendi")
         } else if forShelf {
             Shelf.shared.add(f)
             if Notches.shared.current != nil { s.lastTab = .shelf } // show where it went
-            done = "Rafa eklendi"
+            done = L("Rafa eklendi")
         } else { return false }
         Haptic.tap()
         if Notches.shared.current == nil { Activities.shared.show(.message(icon: "checkmark.circle.fill", text: done), for: 2) }

@@ -14,21 +14,22 @@ enum Calc {
     // MARK: Numbers
 
     /// "1.250" is a thousand, "1.5" one and a half, "1,20" one and twenty.
-    static func number(_ t: String) -> Double? {
+    static func number(_ t: String, english: Bool = L10n.english) -> Double? {
         let dots = t.filter { $0 == "." }.count, commas = t.filter { $0 == "," }.count
         func grouped(_ c: Character) -> Bool { let p = t.split(separator: c, omittingEmptySubsequences: false); return (1...3).contains(p[0].count) && p[0] != "0" && p.dropFirst().allSatisfy { $0.count == 3 } }
         var n = t
         if dots > 0, commas > 0 {
             let commaLast = t.lastIndex(of: ",")! > t.lastIndex(of: ".")!
             n = n.replacingOccurrences(of: commaLast ? "." : ",", with: "").replacingOccurrences(of: ",", with: ".")
-        } else if dots > 0 { if grouped(".") { n = n.replacingOccurrences(of: ".", with: "") } }
+        } else if english, dots == 1 {} else if english, commas > 0 { guard grouped(",") else { return nil }; n = n.replacingOccurrences(of: ",", with: "") }
+        else if dots > 0 { if grouped(".") { n = n.replacingOccurrences(of: ".", with: "") } }
         else if commas > 1 { guard grouped(",") else { return nil }; n = n.replacingOccurrences(of: ",", with: "") }
         else { n = n.replacingOccurrences(of: ",", with: ".") }
         return Double(n)
     }
     static func text(_ v: Double, grouping: Bool = true) -> String {
         let f = NumberFormatter()
-        f.locale = Locale(identifier: "tr_TR"); f.numberStyle = .decimal; f.usesGroupingSeparator = grouping
+        f.locale = Locale(identifier: L10n.english ? "en_US" : "tr_TR"); f.numberStyle = .decimal; f.usesGroupingSeparator = grouping
         let a = abs(v)
         f.maximumFractionDigits = a >= 100 || a == 0 ? 2 : a >= 1 ? 4 : min(12, 3 - Int(floor(log10(a))))
         return f.string(from: NSNumber(value: v == 0 ? 0 : v)) ?? "\(v)"
@@ -43,11 +44,12 @@ enum Calc {
     /// "%18 / 4500", "%18 4500", "4500 %18" and "4500'ün %18'i" all ask for the part.
     private static func percent(_ s: String) -> Answer? {
         let a: String, b: String
-        if let m = s.wholeMatch(of: /%\s*([\d.,]+)\s*(?:[\/x×*]\s*)?([\d.,]+)/) { a = String(m.1); b = String(m.2) }
+        if let m = s.wholeMatch(of: /([\d.,]+)\s*%\s*of\s+([\d.,]+)/) { a = String(m.1); b = String(m.2) }
+        else if let m = s.wholeMatch(of: /%\s*([\d.,]+)\s*(?:[\/x×*]\s*)?([\d.,]+)/) { a = String(m.1); b = String(m.2) }
         else if let m = s.wholeMatch(of: /([\d.,]+)(?:['’]?\p{L}{1,4})?\s*%\s*([\d.,]+)(?:['’]?\p{L}{1,3})?/) { a = String(m.2); b = String(m.1) }
         else { return nil }
         guard let p = number(a), let n = number(b) else { return nil }
-        return result(n * p / 100, "\(text(n)) sayısının %\(text(p)) kadarı")
+        return result(n * p / 100, L("\(text(n)) sayısının %\(text(p)) kadarı"))
     }
 
     // MARK: Sums
@@ -130,8 +132,12 @@ enum Calc {
         u(5, 1, "m²", "ft2", "m2,m²,metrekare"); u(5, 1000, "dönüm", "m2", "donum"); u(5, 10000, "hektar", "donum", "hektar,ha"); u(5, 4046.8564224, "acre", "m2", "acre,akr"); u(5, 0.09290304, "ft²", "m2", "ft2,ft²"); u(5, 1e6, "km²", "hektar", "km2,km²")
         u(6, 1e3, "KB", "mb", "kb"); u(6, 1e6, "MB", "gb", "mb"); u(6, 1e9, "GB", "mb", "gb"); u(6, 1e12, "TB", "gb", "tb")
         u(7, 1, "sn", "", "sn,saniye"); u(7, 60, "dk", "", "dk,dakika"); u(7, 3600, "saat", "", "sa,saat"); u(7, 86400, "gün", "", "gun"); u(7, 604800, "hafta", "", "hafta")
+        for (word, same) in ["meter,meters": "m", "millimeters": "mm", "centimeters": "cm", "kilometer,kilometers": "km", "inches": "inch", "yards": "yard", "nautical miles": "deniz mili", "grams": "g", "kilograms,kilos": "kg", "tons": "ton", "pounds": "lb", "ounces": "oz", "liter,liters,litres": "l", "gallons": "gallon", "fluid ounces": "fl oz", "acres": "acre", "hectares,hectare": "ha", "seconds,second,sec": "sn", "minutes,minute,min": "dk", "hours,hour,hr": "saat", "days,day": "gun", "weeks,week": "hafta"] { for w in word.split(separator: ",") { d[String(w)] = d[same] } }
         return d
     }()
+    /// Units with a Turkish name, in English.
+    private static let english = ["inç": "in", "yarda": "yd", "mil": "mi", "deniz mili": "nmi", "galon": "gal", "sıvı oz": "fl oz", "km/sa": "km/h", "m/sn": "m/s", "dönüm": "decares", "hektar": "ha", "sn": "sec", "dk": "min", "saat": "hours", "gün": "days", "hafta": "weeks"]
+    private static func shown(_ n: String) -> String { L10n.english ? english[n] ?? n : n }
     /// "5 mil km", "5 mil kaç km", "100 f" or "10 inç = cm".
     private static func convert(_ s: String) -> Answer? {
         guard let m = Search.fold(s).lowercased().wholeMatch(of: /(-?)\s*([\d.,]+)\s*(.+)/), let n = number(String(m.2)) else { return nil }
@@ -153,7 +159,7 @@ enum Calc {
         guard from.name != to.name else { return nil }
         let v = ((m.1.isEmpty ? n : -n) + from.shift) * from.factor / to.factor - to.shift
         guard v.isFinite, abs(v) < 1e15 else { return nil }
-        return Answer(title: "\(text(v)) \(to.name)", detail: "\(m.1)\(text(n)) \(from.name)", copy: text(v, grouping: false))
+        return Answer(title: "\(text(v)) \(shown(to.name))", detail: "\(m.1)\(text(n)) \(shown(from.name))", copy: text(v, grouping: false))
     }
 }
 
@@ -189,7 +195,7 @@ struct Habits: Codable, Equatable {
 enum Emoji {
     struct Item { let char: String, name: String, keys: [String] }
     static let all: [Item] = {
-        guard let u = Bundle.main.url(forResource: "emoji-tr", withExtension: "txt"), let s = try? String(contentsOf: u, encoding: .utf8) else { return [] }
+        guard let u = Bundle.main.url(forResource: L10n.english ? "emoji-en" : "emoji-tr", withExtension: "txt"), let s = try? String(contentsOf: u, encoding: .utf8) else { return [] }
         return s.split(separator: "\n").compactMap { l in
             let f = l.split(separator: "\t", omittingEmptySubsequences: false).map(String.init)
             return f.count == 3 ? Item(char: f[0], name: f[1], keys: ([f[1]] + f[2].split(separator: ",").map(String.init)).map(Search.fold)) : nil

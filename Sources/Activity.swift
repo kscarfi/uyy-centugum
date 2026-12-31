@@ -81,7 +81,7 @@ final class Countdown: ObservableObject {
         cancel()
         NSSound(named: "Glass")?.play()
         Activities.shared.show(.timerDone, for: 20)
-        NSAccessibility.post(element: NSApp as Any, notification: .announcementRequested, userInfo: [.announcement: "Süre doldu", .priority: NSAccessibilityPriorityLevel.high.rawValue])
+        NSAccessibility.post(element: NSApp as Any, notification: .announcementRequested, userInfo: [.announcement: L("Süre doldu"), .priority: NSAccessibilityPriorityLevel.high.rawValue])
     }
     func fraction(at d: Date) -> Double {
         let left = remaining ?? end?.timeIntervalSince(d) ?? 0

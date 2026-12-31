@@ -137,6 +137,13 @@ enum SelfTest {
         let ips = #"{"app_version":"2.5","os_version":"macOS 26.6.2","timestamp":"t","bundleID":"x"}"# + "\n" + #"{"exception":{"type":"EXC_BAD_ACCESS"},"faultingThread":0,"usedImages":[{"name":"QuartzCore"}],"threads":[{"queue":"main","frames":[{"imageIndex":0,"symbol":"draw"},{"imageIndex":9,"imageOffset":5}]}],"userName":"gizli"}"#
         let rep = CrashReport.short(ips) ?? ""
         check("crash report: short, readable, nothing personal", rep.contains("QuartzCore  draw") && rep.contains("?  +5") && rep.contains("EXC_BAD_ACCESS") && !rep.contains("gizli") && CrashReport.short("x") == nil)
+        // English
+        let en = L10n.parse((Bundle.main.url(forResource: "en", withExtension: "txt")).flatMap { try? String(contentsOf: $0, encoding: .utf8) } ?? "")
+        check("english: \(en.count) texts, in Turkish they stay", en.count > 600 && en["Kopyala"] == "Copy" && L("Kopyala") == "Kopyala" && L("\(3) dk") == "3 dk")
+        check("english: values land in their places", L10n.fill("{1}% of {0}", ["200", "15"]) == "15% of 200" && L10n.fill("%{} {tarih} {}", ["a", "b{}"]) == "%a {tarih} b{}" && L10n.fill("{date}", []) == "{date}")
+        check("english: numbers", Calc.number("1,250", english: true) == 1250 && Calc.number("1.250", english: true) == 1.25 && Calc.number("1,250.5", english: true) == 1250.5 && Calc.number("1.250", english: false) == 1250)
+        check("english: search words", Search.quit("quit all") == .all && Search.quit("quit slack") == .some("slack") && Calc.answer("18% of 4500")?.copy == "810" && Calc.answer("3 miles to km") != nil && Calc.answer("90 minutes to hours")?.copy == "1,5")
+        check("english: snippet variables", Snippet(name: "", text: "{time} {clipboard}").expanded(clipboard: "x").hasSuffix(" x"))
         // Batteries
         let bt = Data(#"{"SPBluetoothDataType":[{"device_connected":[{"MX Master 3S":{"device_batteryLevelMain":"84%","device_minorType":"Mouse"}},{"AirPods Pro":{"device_batteryLevelLeft":"60 %","device_batteryLevelRight":"40 %","device_batteryLevelCase":"5 %","device_minorType":"Headphones"}},{"Hoparlör":{"device_minorType":"Speaker"}}],"device_not_connected":[{"Eski":{"device_batteryLevelMain":"9%"}}]}]}"#.utf8)
         check("batteries: connected ones that tell, the emptier earbud", Batteries.parse(bt) == [.init(name: "AirPods Pro", icon: "airpodspro", level: 40), .init(name: "MX Master 3S", icon: "computermouse.fill", level: 84)] && Batteries.parse(Data()).isEmpty)

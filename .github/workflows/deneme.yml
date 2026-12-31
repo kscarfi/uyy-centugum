@@ -25,6 +25,7 @@ jobs:
           ./sertifika.sh --dosya "$RUNNER_TEMP/s.txt"
           ID=$(CERT=$(cat "$RUNNER_TEMP/s.txt") bash .github/sertifika-hazirla.sh)
           echo "CENTIK_SELF=$ID" >> "$GITHUB_ENV"
+      - run: python3 .github/ceviri.py
       - run: ./build.sh dmg
       - name: İki ayrı derleme aynı uygulama sayılıyor mu
         run: |
@@ -68,6 +69,7 @@ jobs:
           run() { "$@" > "out/$N.txt" 2>&1 & P=$!; for _ in $(seq "$S"); do kill -0 $P 2> /dev/null || return 0; sleep 1; done; echo "süre doldu" >> "out/$N.txt"; kill $P; }
           N=ekran-1 S=100 run "$A" --snapshot "$PWD/out"
           N=ekran-2 S=100 run "$A" --snapshot "$PWD/out" new
+          mkdir -p out/en; N=ekran-en S=100 run "$A" --snapshot "$PWD/out/en" --en
           defaults write com.apple.universalaccess reduceMotion -bool false || true
           N=kapanis S=30 run "$A" --snapshot "$PWD/out" closing
           N=canli-hover S=90 run "$A" --livetest hover "$PWD/out/canli-1.txt"

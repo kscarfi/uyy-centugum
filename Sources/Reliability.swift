@@ -49,14 +49,14 @@ final class CrashReport: ObservableObject {
             DispatchQueue.main.async {
                 guard let mine else { return }
                 self.file = mine.0
-                Activities.shared.show(.message(icon: "exclamationmark.bubble.fill", text: "Çentuğum beklenmedik şekilde kapanmıştı"), for: 5)
+                Activities.shared.show(.message(icon: "exclamationmark.bubble.fill", text: L("Çentuğum beklenmedik şekilde kapanmıştı")), for: 5)
             }
         }
     }
     func copy() {
         guard let f = file, let raw = try? String(contentsOf: f, encoding: .utf8) else { file = nil; return }
         Clipboard.shared.write(Self.short(raw) ?? raw)
-        Activities.shared.show(.message(icon: "checkmark.circle.fill", text: "Rapor kopyalandı"), for: 2.5)
+        Activities.shared.show(.message(icon: "checkmark.circle.fill", text: L("Rapor kopyalandı")), for: 2.5)
         dismiss()
     }
     func dismiss() { file = nil; UserDefaults.standard.set(Date.now, forKey: "crashSeen") }

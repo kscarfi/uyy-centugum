@@ -18,7 +18,7 @@ enum Access {
     static var trusted: () -> Bool = { AXIsProcessTrusted() }
     static func ask(_ what: String) {
         Permission.shared.request()
-        Activities.shared.show(.message(icon: "hand.raised.fill", text: "\(what) için Erişilebilirlik izni ver"), for: 5)
+        Activities.shared.show(.message(icon: "hand.raised.fill", text: L("\(what) için Erişilebilirlik izni ver")), for: 5)
     }
     static func openSettings() { NSWorkspace.shared.open(URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility")!) }
 }
@@ -54,7 +54,7 @@ final class Permission: ObservableObject {
             let asked = waiting
             lost = false; stop()
             if asked, !Settings.shared.toured { Notches.shared.openHere() } // back to the tour
-            else if asked { Activities.shared.show(.message(icon: "checkmark.circle.fill", text: "İzin tamam, hepsi hazır"), for: 2.5) }
+            else if asked { Activities.shared.show(.message(icon: "checkmark.circle.fill", text: L("İzin tamam, hepsi hazır")), for: 2.5) }
         }
         Snapper.shared.update()
     }
@@ -135,7 +135,7 @@ enum NotchScroll {
             Activities.shared.show(.level(icon: "sun.max.fill", value: v), for: 1.2)
         } else {
             if fresh { s.refresh() }
-            guard s.canSetVolume else { Activities.shared.show(.message(icon: "speaker.slash", text: "Bu çıkışın sesi kendi düğmesinden ayarlanır"), for: 2); return }
+            guard s.canSetVolume else { Activities.shared.show(.message(icon: "speaker.slash", text: L("Bu çıkışın sesi kendi düğmesinden ayarlanır")), for: 2); return }
             let v = min(1, max(0, Double(s.muted ? 0 : s.volume) + d))
             s.setVolume(Float(v))
             Activities.shared.show(.level(icon: v == 0 ? "speaker.slash.fill" : "speaker.wave.3.fill", value: v), for: 1.2)
@@ -196,7 +196,7 @@ struct ClipPreview: View {
             let t = clip.text.trimmingCharacters(in: .whitespacesAndNewlines)
             VStack(alignment: .leading, spacing: 8) {
                 Text(t.prefix(4000)).font(.body).lineSpacing(2).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading).clipped()
-                Text("\(t.count.formatted()) karakter, \(t.split(whereSeparator: \.isNewline).count.formatted()) satır").font(.callout).foregroundStyle(Theme.secondary)
+                Text(L("\(t.count.formatted()) karakter, \(t.split(whereSeparator: \.isNewline).count.formatted()) satır")).font(.callout).foregroundStyle(Theme.secondary)
             }
             .padding(18)
         }
@@ -242,10 +242,10 @@ struct ChromeTabsList: View {
 
     var body: some View {
         if let tabs {
-            if tabs.isEmpty { Text("Açık web sayfası yok").font(.callout).foregroundStyle(Theme.secondary).frame(maxWidth: .infinity, maxHeight: .infinity) }
+            if tabs.isEmpty { Text(L("Açık web sayfası yok")).font(.callout).foregroundStyle(Theme.secondary).frame(maxWidth: .infinity, maxHeight: .infinity) }
             else { ScrollView { VStack(spacing: 0) { ForEach(tabs) { t in Row(tab: t) { Chrome.go(t); model.dismiss() } } }.padding(10) }.scrollIndicators(.never) }
         } else {
-            Button("Açık Sekmeleri Göster") { Self.load(model: model) }.buttonStyle(PillButton()).frame(maxWidth: .infinity, maxHeight: .infinity)
+            Button(L("Açık Sekmeleri Göster")) { Self.load(model: model) }.buttonStyle(PillButton()).frame(maxWidth: .infinity, maxHeight: .infinity)
         }
     }
     private struct Row: View {
