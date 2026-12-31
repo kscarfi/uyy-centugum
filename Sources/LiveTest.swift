@@ -61,7 +61,7 @@ enum LiveTest {
         check("strip: many icons still fit", DockLayout(count: 24, width: 628).bar <= 628)
         // The strip under a real drag: events go straight to our own window, not to the user's pointer.
         let dw = Notches.shared.windows[0], h = dw.panel.frame.height, panelH = Metrics.height(dw.model, dock: true)
-        S.showDock = true; S.welcomed = true; S.pins = [A, B, C, D]; dw.model.pinned = true; dw.open(); dw.model.pinned = true; await wait(0.8)
+        S.showDock = true; S.toured = true; S.pins = [A, B, C, D]; dw.model.pinned = true; dw.open(); dw.model.pinned = true; await wait(0.8)
         let row = DockLayout(count: 4, width: Metrics.width - Metrics.margin * 2)
         func at(_ i: Int) -> CGPoint { CGPoint(x: Metrics.shadow + Metrics.margin + row.start + (CGFloat(i) + 0.5) * row.slot, y: h - panelH + Metrics.margin + 26) }
         func mouse(_ t: NSEvent.EventType, _ q: CGPoint) async {
@@ -105,7 +105,7 @@ enum LiveTest {
         let S = Settings.shared, saved = (S.pins, S.snippets, S.notes, S.lastTab, S.hoverDelay, S.haptics)
         var p = CGPoint(x: 5, y: 5), idle = 10.0
         Pointer.location = { p }; Pointer.buttons = { 0 }; Keys.idle = { idle }
-        S.hoverDelay = 0.1; S.haptics = false; S.welcomed = true; S.lastTab = .today; S.smartTab = false
+        S.hoverDelay = 0.1; S.haptics = false; S.toured = true; S.lastTab = .today; S.smartTab = false
         Notches.shared.rebuild()
         let w = Notches.shared.windows[0], f = w.screen.frame, edge = CGPoint(x: f.midX, y: f.maxY), away = CGPoint(x: f.midX, y: f.minY + 40)
         func go(_ q: CGPoint) { p = q; w.pointerMoved(q) }
@@ -204,7 +204,7 @@ enum LiveTest {
         func cpu() -> Double { var r = rusage(); getrusage(RUSAGE_SELF, &r); return Double(r.ru_utime.tv_sec + r.ru_stime.tv_sec) + Double(r.ru_utime.tv_usec + r.ru_stime.tv_usec) / 1e6 }
         func measure(_ n: String, _ s: Double = 4) async { await wait(1); let a = cpu(); await wait(s); log += String(format: "%@: %.2f%% CPU\n", n, (cpu() - a) / s * 100) }
         Pointer.location = { CGPoint(x: 5, y: 5) }
-        Settings.shared.welcomed = true; Notches.shared.rebuild()
+        Settings.shared.toured = true; Notches.shared.rebuild()
         let w = Notches.shared.windows[0]
         await measure("closed, idle")
         Media.shared.sample(Media.Track(title: "A", artist: "B", album: "", bundle: "com.spotify.client", duration: 300, elapsed: 0, timestamp: Date.now.timeIntervalSince1970, rate: 1, playing: true), nil)

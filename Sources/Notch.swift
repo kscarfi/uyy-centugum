@@ -217,7 +217,7 @@ final class NotchWindow {
 
     private var canPeek: Bool {
         let s = Settings.shared
-        return s.miniPlayer && s.welcomed && Activities.shared.tab == nil && (Media.shared.track?.playing == true || Meetings.shared.phase != nil)
+        return s.miniPlayer && s.toured && Activities.shared.tab == nil && (Media.shared.track?.playing == true || Meetings.shared.phase != nil)
     }
     /// The small card. Staying on the notch opens the rest.
     func peek() {
@@ -227,7 +227,7 @@ final class NotchWindow {
         hotSince = .now; outsideSince = nil
         panel.ignoresMouseEvents = false
         model.peek = true
-        if Settings.shared.haptics { NSHapticFeedbackManager.defaultPerformer.perform(.alignment, performanceTime: .now) }
+        Haptic.tap()
         startWatching()
     }
 
@@ -267,7 +267,7 @@ final class NotchWindow {
         if Settings.shared.opens < 100 { Settings.shared.opens += 1 }
         model.open = true
         if keyboard { panel.makeKeyAndOrderFront(nil) }
-        if Settings.shared.haptics && !keyboard { NSHapticFeedbackManager.defaultPerformer.perform(.alignment, performanceTime: .now) }
+        if !keyboard { Haptic.tap() }
         startWatching()
     }
 
@@ -278,13 +278,20 @@ final class NotchWindow {
         ScrollTarget.current = nil
         waiting = []
         if !model.holds { model.adding = nil }
+        // The user's app gets the keyboard back first: taking the panel off the screen
+        // any later would cut into the closing animation.
+        if panel.isKeyWindow {
+            NSAnimationContext.runAnimationGroup { c in
+                c.duration = 0
+                panel.makeFirstResponder(nil); panel.resignKey(); panel.orderOut(nil); panel.orderFrontRegardless()
+            }
+        }
         model.open = false
         model.peek = false
         model.pinned = false
         model.receiving = false
         armed = !hotZone.contains(Pointer.location())
         panel.ignoresMouseEvents = true
-        if panel.isKeyWindow { panel.makeFirstResponder(nil); panel.resignKey(); panel.orderOut(nil); panel.orderFrontRegardless() }
     }
 
     /// Everything here exists only while the panel is open.
@@ -314,12 +321,22 @@ final class NotchWindow {
 
     /// Two-finger sideways swipe changes tab, once per gesture.
     private func swiped(_ e: NSEvent) -> Bool {
-        guard model.open, model.adding == nil, e.hasPreciseScrollingDeltas, Settings.shared.lastTab != .shelf else { return false }
+        guard model.open, model.adding == nil, e.hasPreciseScrollingDeltas, Settings.shared.toured else { return false }
+        let strip = overStrip(Pointer.location())
+        guard strip || Settings.shared.lastTab != .shelf else { return false }
         if e.phase == .began { swipe = 0 }
         guard e.momentumPhase == [], abs(e.scrollingDeltaX) > abs(e.scrollingDeltaY), swipe.isFinite else { return false }
         swipe += e.scrollingDeltaX
-        if abs(swipe) > 50 { Notches.shared.step(swipe < 0 ? 1 : -1); swipe = .infinity }
+        if abs(swipe) > 50 {
+            if strip { Settings.shared.stepStrip(swipe < 0 ? 1 : -1) } else { Notches.shared.step(swipe < 0 ? 1 : -1) }
+            swipe = .infinity
+        }
         return true
+    }
+    /// The strip has pages of its own, so a swipe there is about them.
+    private func overStrip(_ p: CGPoint) -> Bool {
+        let s = Settings.shared, z = openZone
+        return s.showDock && s.strips.count > 1 && z.contains(p) && p.y < z.minY + Metrics.margin + Metrics.dock
     }
 
     private var isTyping: Bool {
@@ -337,7 +354,7 @@ final class NotchWindow {
         }
         Flyout.shared.tick(p)
         if openZone.insetBy(dx: -14, dy: -14).contains(p) || Flyout.shared.holds(p) { entered = true; outsideSince = nil; takeKeyboard(); return }
-        guard entered, !model.pinned, !model.holds, !isTyping, !Notches.shared.held, Pointer.buttons() == 0 else { outsideSince = nil; return }
+        guard entered, Settings.shared.toured, !model.pinned, !model.holds, !isTyping, !Notches.shared.held, Pointer.buttons() == 0 else { outsideSince = nil; return }
         if let t = outsideSince { if Date.now.timeIntervalSince(t) > 0.3 { close() } } else { outsideSince = .now }
     }
 
@@ -446,6 +463,7 @@ final class Notches {
             if let n = e.charactersIgnoringModifiers.flatMap({ Int($0) }), s.visibleTabs.indices.contains(n - 1) { w.model.adding = nil; s.lastTab = s.visibleTabs[n - 1]; return true }
             if e.charactersIgnoringModifiers == "," { w.close(); SettingsWindow.show(); return true }
         }
+        if w.model.adding == .search, mods == .command, [kVK_Return, kVK_ANSI_KeypadEnter].contains(Int(e.keyCode)), Search.shared.reveal(w.model) { return true }
         if w.model.adding == .search, mods.isEmpty {
             switch Int(e.keyCode) {
             case kVK_DownArrow: Search.shared.move(1); return true
@@ -455,7 +473,7 @@ final class Notches {
             }
         }
         if mods.subtracting(.shift).isEmpty, w.isWaiting { w.type(e); return true }
-        if s.typeToSearch, s.welcomed, w.model.adding == nil, mods.subtracting(.shift).isEmpty, !(w.panel.firstResponder is NSText),
+        if s.typeToSearch, s.toured, w.model.adding == nil, mods.subtracting(.shift).isEmpty, !(w.panel.firstResponder is NSText),
            let c = e.characters, c.count == 1, let ch = c.first, ch.isLetter || ch.isNumber { w.type(e); return true }
         if w.model.adding == nil, mods.isEmpty, s.lastTab == .clipboard, s.visibleTabs.contains(.clipboard) {
             let b = Clipboard.shared, i = b.selection ?? -1

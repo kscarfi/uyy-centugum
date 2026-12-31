@@ -88,6 +88,7 @@ enum DragFiles {
             if Notches.shared.current != nil { s.lastTab = .shelf } // show where it went
             done = "Rafa eklendi"
         } else { return false }
+        Haptic.tap()
         if Notches.shared.current == nil { Activities.shared.show(.message(icon: "checkmark.circle.fill", text: done), for: 2) }
         return true
     }

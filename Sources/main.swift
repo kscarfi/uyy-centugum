@@ -11,6 +11,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         if let i = CommandLine.arguments.firstIndex(of: "--snapshot") { Snapshot.run(to: CommandLine.arguments[i + 1]); return }
         if CommandLine.arguments.contains("--livetest") { LiveTest.run(); return }
         #endif
+        Permission.shared.start()
         Media.shared.start()
         SystemControls.shared.watchPower()
         Clipboard.shared.start()
@@ -20,8 +21,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         Shots.shared.update()
         CodeAlerts.shared.update()
         Snapper.shared.update()
-        if !Settings.shared.welcomed {
+        Devices.shared.start()
+        Updates.shared.start()
+        if !Settings.shared.toured {
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) { Notches.shared.openHere() }
+        } else if Permission.shared.lost {
+            DispatchQueue.main.asyncAfter(deadline: .now() + 7) { if Permission.shared.lost { Activities.shared.show(.message(icon: "hand.raised.fill", text: "Erişilebilirlik iznini yenile"), for: 6) } }
         }
     }
 

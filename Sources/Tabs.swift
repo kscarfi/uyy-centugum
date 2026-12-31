@@ -137,8 +137,16 @@ struct ClipboardTab: View {
                 Choice(options: [("Geçmiş", false), ("Hazır", true)], value: $showSnippets).padding(2).background(Capsule().fill(Theme.card))
                 HStack(spacing: 6) {
                     Image(systemName: "magnifyingglass").foregroundStyle(Theme.secondary)
+                    if !showSnippets, let f = board.filter {
+                        Button { board.filter = nil } label: {
+                            HStack(spacing: 4) { FilterIcon(filter: f); Text(f.title).lineLimit(1).frame(maxWidth: 110); Image(systemName: "xmark").font(.system(size: 8, weight: .bold)).foregroundStyle(Theme.secondary) }
+                                .font(.callout.weight(.medium)).fixedSize().padding(.horizontal, 7).frame(height: 20).background(Capsule().fill(Color.accentColor.opacity(0.75))).contentShape(Capsule())
+                        }
+                        .buttonStyle(.press).padding(.leading, -2).help("Süzgeci kaldır").accessibilityLabel("\(f.title) süzgecini kaldır").transition(.pop)
+                    }
                     TextField("", text: $board.query).textFieldStyle(.plain).modifier(Hint(text: showSnippets ? "Hazır metinlerde ara" : "Panoda ara", shown: board.query.isEmpty)).focused($searching).accessibilityLabel("Panoda ara")
                     if !board.query.isEmpty { IconButton(icon: "xmark.circle.fill", label: "Aramayı temizle", size: 20, glyph: 12) { board.query = "" } }
+                    if !showSnippets, !board.items.isEmpty { filters }
                 }
                 .font(.body).padding(.horizontal, 10).frame(height: 28)
                 .background(Capsule().fill(Theme.card))
@@ -171,6 +179,8 @@ struct ClipboardTab: View {
             if showSnippets { snippets }
             else if board.items.isEmpty {
                 Empty(icon: "doc.on.clipboard", title: "Pano geçmişi boş", detail: "Kopyaladığın metin, görsel ve dosyalar burada birikir.\nParola yöneticilerinin gizli işaretlediği içerik kaydedilmez.")
+            } else if board.filtered.isEmpty, board.query.isEmpty, let f = board.filter {
+                Empty(icon: f.icon, title: "\(f.title) boş", detail: "Bu süzgece uyan bir şey kopyalamadın.") { Button("Hepsini Göster") { board.filter = nil }.buttonStyle(PillButton()) }
             } else if board.filtered.isEmpty {
                 Empty(icon: "magnifyingglass", title: "Sonuç yok", detail: "“\(board.query)” ile eşleşen bir şey kopyalamadın.")
             } else {
@@ -190,7 +200,23 @@ struct ClipboardTab: View {
         .onAppear { if model.keyboard { searching = true } }
         .onChange(of: board.focus) { searching = true }
         .onChange(of: board.submit) { if let c = board.selected { use(c, plain: false) } }
-        .onDisappear { board.query = ""; board.selection = nil }
+        .onDisappear { board.query = ""; board.filter = nil; board.selection = nil }
+        .animation(Motion.tab, value: board.filter)
+    }
+
+    private var filters: some View {
+        Menu {
+            Picker("Göster", selection: $board.filter) {
+                Text("Hepsi").tag(Clipboard.Filter?.none)
+                ForEach([Clip.Kind.image, .link, .text, .files, .color], id: \.self) { k in let f = Clipboard.Filter.kind(k); Label(f.title, systemImage: f.icon).tag(Optional(f)) }
+            }
+            .pickerStyle(.inline)
+            if !board.sources.isEmpty {
+                Picker("Kopyalandığı uygulama", selection: $board.filter) { ForEach(board.sources, id: \.self) { id in let f = Clipboard.Filter.app(id); Label { Text(f.title) } icon: { FilterIcon(filter: f) }.tag(Optional(f)) } }.pickerStyle(.inline)
+            }
+        } label: { Image(systemName: "line.3.horizontal.decrease").font(.system(size: 12, weight: .medium)) }
+            .menuStyle(.borderlessButton).menuIndicator(.hidden).fixedSize().frame(width: 22, height: 22)
+            .help("Türe ya da uygulamaya göre süz").accessibilityLabel("Panoyu süz")
     }
 
     @ViewBuilder private var snippets: some View {
@@ -207,6 +233,7 @@ struct ClipboardTab: View {
 
     private func use(_ c: Clip, plain: Bool) {
         board.copy(c, plain: plain)
+        Haptic.tap()
         NSAccessibility.post(element: NSApp as Any, notification: .announcementRequested, userInfo: [.announcement: "Kopyalandı", .priority: NSAccessibilityPriorityLevel.high.rawValue])
         ClipPreview.hover(c, false, model: model)
         if settings.autoPaste && Access.trusted() {
@@ -220,6 +247,15 @@ struct ClipboardTab: View {
             copied = c.id
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.7) { copied = nil; model.dismiss() }
         }
+    }
+}
+
+private struct FilterIcon: View {
+    let filter: Clipboard.Filter
+    var body: some View {
+        if case .app(let id) = filter, let u = NSWorkspace.shared.urlForApplication(withBundleIdentifier: id) {
+            Image(nsImage: { let i = NSWorkspace.shared.icon(forFile: u.path).copy() as! NSImage; i.size = NSSize(width: 14, height: 14); return i }())
+        } else { Image(systemName: filter.icon).font(.system(size: 11, weight: .medium)) }
     }
 }
 
@@ -402,7 +438,7 @@ private struct Switch: View {
     @State private var hover = false
     var body: some View {
         let lit = on == true
-        Button(action: press) {
+        Button { Haptic.tap(); press() } label: {
             HStack(spacing: 9) {
                 Group {
                     if icon.isEmpty, let b = NSImage(named: NSImage.bluetoothTemplateName) { Image(nsImage: b).renderingMode(.template).resizable().aspectRatio(contentMode: .fit).frame(height: 17) }
@@ -433,7 +469,7 @@ private struct Round: View {
     @State private var hover = false
     var body: some View {
         let lit = on == true
-        Button(action: press) {
+        Button { Haptic.tap(); press() } label: {
             VStack(spacing: 6) {
                 Image(systemName: icon).font(.system(size: 17, weight: .medium)).contentTransition(on == nil ? .identity : .symbolEffect(.replace)).frame(height: 22)
                 Text(title).font(.subheadline.weight(.medium)).lineLimit(1).minimumScaleFactor(0.9)
@@ -511,6 +547,7 @@ struct ClaudeTab: View {
         case .ready:
             Module(padding: 12) { VStack(alignment: .leading, spacing: 8) {
                 HStack {
+                    Glyph(Brand.claude.rawValue, size: 14).foregroundStyle(Brand.claude.tint)
                     Text("Kullanılan limit").font(.headline)
                     Spacer()
                     IconButton(icon: "arrow.up.right", label: "Kullanım sayfasını aç", size: 24, glyph: 11) { claude.openUsagePage(); model.dismiss() }

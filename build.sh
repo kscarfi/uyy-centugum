@@ -20,7 +20,7 @@ mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
 swiftc "${FLAGS[@]}" -j 8 -Xlinker -platform_version -Xlinker macos -Xlinker 14.0 -Xlinker 26.0 Sources/*.swift -o "$APP/Contents/MacOS/Centik" & P1=$!
 clang -fobjc-arc -dynamiclib -arch arm64 -arch arm64e -mmacosx-version-min=14.0 -framework Foundation Helper/NowPlaying.m -o "$APP/Contents/Resources/NowPlaying.dylib" & P2=$!
 wait $P1; wait $P2
-cp Helper/nowplaying.pl "$APP/Contents/Resources/"
+cp Helper/nowplaying.pl Resources/emoji-tr.txt "$APP/Contents/Resources/"
 cp Resources/Info.plist "$APP/Contents/Info.plist"
 # Test builds get their own identity, so they never touch the installed app's data.
 [[ "${1:-}" == dev ]] && plutil -replace CFBundleIdentifier -string app.centik.Centik.dev "$APP/Contents/Info.plist"
@@ -33,8 +33,11 @@ cp "$W/AppIcon.icns" "$APP/Contents/Resources/"
 codesign --force -s - "$APP/Contents/Resources/NowPlaying.dylib"
 codesign --force -s - "$APP"
 if [[ "${1:-}" == dmg ]]; then
-  rm -rf "$W/dmg" "$B/$NAME.dmg"; mkdir "$W/dmg"
-  cp -R "$APP" "$W/dmg/"; ln -s /Applications "$W/dmg/Uygulamalar"
-  hdiutil create -quiet -volname "$NAME" -srcfolder "$W/dmg" -format UDZO "$B/$NAME.dmg"
+  rm -f "${B:?}/${NAME:?}.dmg"
+  swiftc "${FLAGS[@]}" Resources/dmg.swift -o "$W/zemin" && "$W/zemin" "$W"
+  tiffutil -cathidpicheck "$W/zemin.png" "$W/zemin@2x.png" -out "$W/zemin.tiff" 2> /dev/null
+  # dmgbuild lays out the window without needing Finder. It stays inside build/.
+  [[ -x "$W/venv/bin/dmgbuild" ]] || { python3 -m venv "$W/venv" && "$W/venv/bin/pip" install -q dmgbuild==1.6.5; }
+  "$W/venv/bin/dmgbuild" -s Resources/dmg.py -D app="$APP" -D icon="$W/AppIcon.icns" -D background="$W/zemin.tiff" "$NAME" "$B/$NAME.dmg" > /dev/null
 fi
 echo "Hazır: $B"

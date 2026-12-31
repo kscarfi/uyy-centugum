@@ -15,7 +15,7 @@ private func symbol<T>(_ path: String, _ name: String, _ type: T.Type) -> T? {
 final class SystemControls: ObservableObject {
     static let shared = SystemControls()
 
-    struct Output: Identifiable, Equatable { let id: AudioDeviceID; let name: String; let icon: String }
+    struct Output: Identifiable, Equatable { let id: AudioDeviceID; let name: String; let icon: String; var plugged = false }
 
     @Published var volume: Float = 0
     @Published var muted = false
@@ -98,7 +98,7 @@ final class SystemControls: ObservableObject {
         var a = address(kAudioDevicePropertyMute, scope), v: UInt32 = on ? 1 : 0
         return AudioObjectHasProperty(id, &a) && AudioObjectSetPropertyData(id, &a, 0, nil, 4, &v) == 0
     }
-    private func listOutputs() -> [Output] {
+    func listOutputs() -> [Output] {
         var a = address(kAudioHardwarePropertyDevices), size = UInt32(0)
         let sys = AudioObjectID(kAudioObjectSystemObject)
         guard AudioObjectGetPropertyDataSize(sys, &a, 0, nil, &size) == 0 else { return [] }
@@ -118,7 +118,7 @@ final class SystemControls: ObservableObject {
             case kAudioDeviceTransportTypeAirPlay: "airplayaudio"
             default: "hifispeaker"
             }
-            return Output(id: id, name: cf as String, icon: icon)
+            return Output(id: id, name: cf as String, icon: icon, plugged: [kAudioDeviceTransportTypeBluetooth, kAudioDeviceTransportTypeBluetoothLE, kAudioDeviceTransportTypeUSB].contains(t))
         }
     }
 

@@ -20,4 +20,5 @@
 <key>NSDesktopFolderUsageDescription</key><string>Uyy Çentuğum!, yeni ekran görüntülerini Raf'ta gösterebilmek için Masaüstü'nü okur.</string>
 <key>NSAppleEventsUsageDescription</key><string>Uyy Çentuğum!, açık sekmelerini gösterip istediğine gidebilmek için Chrome'u denetler.</string>
 <key>CFBundleURLTypes</key><array><dict><key>CFBundleURLName</key><string>Uyy Çentuğum!</string><key>CFBundleURLSchemes</key><array><string>centik</string></array></dict></array>
+  <key>NSDownloadsFolderUsageDescription</key><string>Son indirdiğin dosyaları Raf'ta göstermek için.</string>
 </dict></plist>

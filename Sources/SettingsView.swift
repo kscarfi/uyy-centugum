@@ -1,6 +1,6 @@
 import SwiftUI
 
-enum SettingsPane: String, CaseIterable { case general, interaction, helpers, tabs, apps, clipboard }
+enum SettingsPane: String, CaseIterable { case general, interaction, news, helpers, tabs, apps, clipboard }
 
 final class SettingsWindow {
     private static var window: NSWindow?
@@ -12,6 +12,7 @@ final class SettingsWindow {
             let last = UserDefaults.standard.string(forKey: "settingsPane")
             add("general", "Genel", "gearshape", General())
             add("interaction", "Etkileşim", "cursorarrow.motionlines", InteractionPane())
+            add("news", "Bildirimler", "bell.badge", NewsPane())
             add("helpers", "Yardımcılar", "wand.and.stars", HelpersPane())
             add("tabs", "Sekmeler", "rectangle.split.3x1", TabsPane())
             add("apps", "Şerit", "dock.rectangle", AppsPane())
@@ -31,7 +32,7 @@ final class SettingsWindow {
     }
 
     private static func add<V: View>(_ id: String, _ title: String, _ icon: String, _ v: V) {
-        let size = CGSize(width: 500, height: ["general": 600, "interaction": 560, "helpers": 590, "tabs": 330, "apps": 430, "clipboard": 330][id]!)
+        let size = CGSize(width: 540, height: ["general": 700, "interaction": 560, "news": 520, "helpers": 480, "tabs": 330, "apps": 470, "clipboard": 350][id]!)
         let c = NSHostingController(rootView: v.frame(width: size.width, height: size.height))
         c.sizingOptions = []
         c.preferredContentSize = size
@@ -63,9 +64,23 @@ private final class Panes: NSTabViewController {
 
 private struct General: View {
     @ObservedObject private var s = Settings.shared
+    @ObservedObject private var updates = Updates.shared
     @State private var message: String?
     var body: some View {
         Form {
+            Section("Sürüm") {
+                HStack(spacing: 10) {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("Uyy Çentuğum! \(Updates.version)")
+                        if let t = updateText { Text(t).font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true) }
+                    }
+                    Spacer()
+                    if updates.busy { ProgressView().controlSize(.small) }
+                    else if updates.ready != nil { Button("Şimdi Kur") { updates.install() }.buttonStyle(.borderedProminent) }
+                    else { Button("Denetle") { updates.check() } }
+                }
+                Option("Yeni sürümleri haber ver", "Birkaç saatte bir GitHub'a bakar. Kurmak için senin tıklaman gerekir.", $s.autoUpdate)
+            }
             Section {
                 Toggle("Mac açılınca başlat", isOn: Binding(get: { s.launchAtLogin }, set: { message = s.setLaunchAtLogin($0) }))
                 if let message { Text(message).font(.callout).foregroundStyle(.secondary) }
@@ -81,20 +96,72 @@ private struct General: View {
                 Grid(alignment: .leading, horizontalSpacing: 10, verticalSpacing: 5) {
                     GridRow { key("⌃⌥N"); Text("Panel"); key("⌃⌥S"); Text("Sıralı yapıştırma") }
                     GridRow { key("⌃⌥V"); Text("Pano"); key("⌃⌥C"); Text("Seçili metin, Claude ile") }
-                    GridRow { key("⌃⌥F"); Text("Her yerde ara"); key("⌘1-6"); Text("Panelde sekme değiştir") }
+                    GridRow { key("⌃⌥F"); Text("Ara, hesapla"); key("⌘1-6"); Text("Panelde sekme değiştir") }
                     GridRow { key("⌃⌥K"); Text("Hızlı not"); key("⌥1-9"); Text("Panelde şeritten aç") }
                 }
                 .font(.callout).foregroundStyle(.secondary).opacity(s.shortcutEnabled ? 1 : 0.5)
                 Toggle("Çentiksiz monitörlerde de göster", isOn: $s.showOnExternal).onChange(of: s.showOnExternal) { Notches.shared.rebuild() }
-                Toggle("Açılırken dokunsal geri bildirim", isOn: $s.haptics)
+                Toggle("Dokunsal geri bildirim", isOn: $s.haptics)
             }
             Section("Görünüm") {
                 Toggle("Çentikte canlı bilgileri göster", isOn: $s.showWings)
                 Toggle("Uygulama şeridini göster", isOn: $s.showDock)
             }
-            Section { HStack { Spacer(); Button("Çentuğum'dan Çık") { NSApp.terminate(nil) } } }
+            Section { HStack { Button("Tanıtımı Göster") { TourView.restart() }; Spacer(); Button("Çentuğum'dan Çık") { NSApp.terminate(nil) } } }
         }
         .formStyle(.grouped)
+    }
+    private var updateText: String? {
+        switch updates.state {
+        case .idle: nil
+        case .checking: "Denetleniyor"
+        case .current: "En yeni sürüm bu."
+        case .available(let r): "\(r.version) sürümü hazır. İndirilir, kurulur ve Çentuğum yeniden açılır."
+        case .downloading(_, let p): "İndiriliyor, %\(Int(p * 100))"
+        case .installing: "Kuruluyor"
+        case .failed(let why): why
+        }
+    }
+}
+
+/// Shows itself only while the Accessibility permission is missing, and follows it live.
+struct PermissionRow: View {
+    let why: String
+    @ObservedObject private var permission = Permission.shared
+    var body: some View {
+        if !permission.granted {
+            HStack(spacing: 10) {
+                Text(permission.waiting ? "Sistem Ayarları'nda Uyy Çentuğum!'u aç. Açınca burası kendiliğinden güncellenir."
+                     : permission.lost ? "Güncelleme sonrası Erişilebilirlik izninin yenilenmesi gerekiyor. Eski kaydı Çentuğum siler, sen yalnızca yeniden açarsın."
+                     : why).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                Spacer()
+                if permission.waiting { ProgressView().controlSize(.small) }
+                Button(permission.waiting ? "Ayarları Aç" : permission.lost ? "İzni Yenile…" : "İzin Ver…") { if permission.waiting { Access.openSettings() } else { permission.request(open: true) } }
+            }
+        }
+    }
+}
+
+private struct NewsPane: View {
+    @ObservedObject private var s = Settings.shared
+    @ObservedObject private var code = CodeAlerts.shared
+    @State private var problem: String?
+    var body: some View {
+        Form {
+            Section("Mac'in") {
+                Option("Bağlanan ve ayrılan aygıtlar", "Monitör, fare, klavye ve kulaklık. Adı çentikte kısaca belirir.", $s.deviceNews)
+                Option("Diskler", "USB bellek ya da disk takılınca ve çıkınca.", $s.diskNews)
+                Option("İnternet kesilince", "Bağlantı gidince ve geri gelince.", $s.netNews)
+            }
+            Section("Claude") {
+                Option("Limit dolmaya yaklaşınca", "%80'e gelince, dolunca ve yenilenince.", $s.limitAlerts)
+                Option("Claude Code bitince ve onay bekleyince", "Claude Code'un ayar dosyasına üç kanca ekler. Kapatınca siler. Yazdıkların saklanmaz.", Binding(get: { code.on }, set: { problem = code.set($0) }))
+                if let problem { Text(problem).font(.callout).foregroundStyle(.orange) }
+            }
+            Section { Text("Toplantı uyarıları ve ekran görüntüleri Yardımcılar'da.").font(.callout).foregroundStyle(.secondary) }
+        }
+        .formStyle(.grouped)
+        .onAppear { code.update() }
     }
 }
 
@@ -131,21 +198,12 @@ private struct InteractionPane: View {
 
 private struct HelpersPane: View {
     @ObservedObject private var s = Settings.shared
-    @ObservedObject private var code = CodeAlerts.shared
-    @State private var trusted = Access.trusted()
-    @State private var problem: String?
     var body: some View {
         Form {
             Section("Pencereler") {
                 Option("Çentiğe sürükleyerek yerleştir", "Pencereyi çentiğe götür, çıkan düzenlerden birinin üstüne bırak.", $s.windowSnap).onChange(of: s.windowSnap) { Snapper.shared.update() }
                 Text(Snapper.rivalRunning ? "Başka bir pencere yöneticisi çalıştığı için ⌃⌥ ok kısayolları kapalı." : "⌃⌥ ile oklar da yerleştirir. ⌘ de basılıysa pencere öbür ekrana geçer.").font(.callout).foregroundStyle(.secondary)
-                if !trusted {
-                    HStack {
-                        Text("Pencereler, sıralı yapıştırma ve seçili metin için Erişilebilirlik izni gerekiyor.").foregroundStyle(.secondary)
-                        Spacer()
-                        Button("İzin Ver…") { Access.ask("Bu özellikler"); Access.openSettings() }
-                    }
-                }
+                PermissionRow(why: "Pencereler, sıralı yapıştırma ve seçili metin için Erişilebilirlik izni gerekiyor.")
             }
             Section("Toplantılar") {
                 Option("Toplantı yaklaşınca göster", "Son 5 dakikada çentikte geri sayım, görüşmede mikrofon durumu.", $s.meetingAlerts).onChange(of: s.meetingAlerts) { Agenda.shared.refresh(); Meetings.shared.plan() }
@@ -154,14 +212,9 @@ private struct HelpersPane: View {
             Section("Ekran görüntüleri") {
                 Option("Yeni görüntüleri Rafa koy", "Çektiğin görüntü çentikte belirir. Dosya yerinde kalır, Rafta son 10'u durur.", $s.catchShots).onChange(of: s.catchShots) { Shots.shared.update() }
             }
-            Section("Claude Code") {
-                Option("Bitince ve onay bekleyince haber ver", "Claude Code'un ayar dosyasına üç kanca ekler. Kapatınca siler. Yazdıkların saklanmaz.", Binding(get: { code.on }, set: { problem = code.set($0) }))
-                if let problem { Text(problem).font(.callout).foregroundStyle(.orange) }
-            }
         }
         .formStyle(.grouped)
-        .onAppear { trusted = Access.trusted(); code.update() }
-        .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in trusted = Access.trusted(); Snapper.shared.update() }
+        .onAppear { Permission.shared.check() }
     }
 }
 
@@ -173,7 +226,7 @@ private struct TabsPane: View {
             List {
                 ForEach($s.tabs) { $slot in
                     HStack {
-                        Label(slot.tab.title, systemImage: slot.tab.icon)
+                        Label { Text(slot.tab.title) } icon: { Glyph(slot.tab.icon, size: 13) }
                         Spacer()
                         Reposition(name: slot.tab.title, first: s.tabs.first == slot, last: s.tabs.last == slot) { step in
                             if let i = s.tabs.firstIndex(of: slot) { s.tabs.swapAt(i, i + step) }
@@ -197,6 +250,13 @@ private struct AppsPane: View {
     private func add(_ k: AddKind) { Notches.shared.openHere(); Notches.shared.current?.model.adding = k }
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
+            HStack {
+                Picker("Şerit", selection: Binding(get: { s.stripID }, set: { s.show($0) })) { ForEach(s.strips) { Text($0.name).tag($0.id) } }.fixedSize()
+                Spacer()
+                Button("Yeni Şerit…") { add(.strip(nil)) }
+                Button("Ad…") { add(.strip(s.stripID)) }.accessibilityLabel("Şeridi yeniden adlandır")
+                Button("Sil") { s.removeStrip(s.stripID) }.disabled(s.strips.count == 1)
+            }
             Text("Sürükleyerek sırala. Panelde simgeyi şeridin dışına sürükleyip bırakırsan kalkar.").foregroundStyle(.secondary)
             List {
                 ForEach(s.pins) { p in
@@ -244,7 +304,6 @@ private struct Reposition: View {
 
 private struct ClipboardPane: View {
     @ObservedObject private var s = Settings.shared
-    @State private var trusted = AXIsProcessTrusted()
     var body: some View {
         Form {
             Section {
@@ -257,21 +316,12 @@ private struct ClipboardPane: View {
             }
             Section {
                 Toggle("Tıklayınca öndeki uygulamaya yapıştır", isOn: $s.autoPaste).onChange(of: s.autoPaste) {
-                    if s.autoPaste && !AXIsProcessTrusted() {
-                        AXIsProcessTrustedWithOptions([kAXTrustedCheckOptionPrompt.takeUnretainedValue() as String: true] as CFDictionary)
-                    }
-                    trusted = AXIsProcessTrusted()
+                    if s.autoPaste { Permission.shared.request() }
                 }
-                if s.autoPaste && !trusted {
-                    HStack {
-                        Text("Bunun için Erişilebilirlik izni gerekiyor. O zamana kadar yalnızca kopyalanır.").foregroundStyle(.secondary)
-                        Spacer()
-                        Button("İzin Ver…") { NSWorkspace.shared.open(URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility")!) }
-                    }
-                }
+                if s.autoPaste { PermissionRow(why: "Bunun için Erişilebilirlik izni gerekiyor. O zamana kadar yalnızca kopyalanır.") }
             }
         }
         .formStyle(.grouped)
-        .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in trusted = AXIsProcessTrusted() }
+        .onAppear { Permission.shared.check() }
     }
 }

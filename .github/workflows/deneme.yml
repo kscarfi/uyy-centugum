@@ -1,0 +1,54 @@
+# dev/ dallarında: derler, test eder ve her ekranın görüntüsünü "ekranlar" dalına koyar.
+# Örnek verilerle çizilir, hiçbir şey yayınlamaz.
+name: Dene
+
+on:
+  push:
+    branches: ["dev/**"]
+
+permissions:
+  contents: write
+
+concurrency:
+  group: deneme-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  yayin:
+    runs-on: macos-26
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - run: ./build.sh dmg
+      - name: Test et
+        env: { TZ: Europe/Istanbul }
+        run: CENTIK_DMG="$PWD/build/Uyy Çentuğum!.dmg" "build/Uyy Çentuğum!.app/Contents/MacOS/Centik" --selftest
+      - name: Kurulum penceresinin görüntüsü
+        if: always()
+        run: |
+          mkdir -p out && open "build/Uyy Çentuğum!.dmg" && sleep 6 && screencapture -x out/kurulum.png || true
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: kurulum, path: out, if-no-files-found: ignore }
+
+  ekranlar:
+    runs-on: macos-26
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - run: ./build.sh dev
+      - name: Ekranlar ve canlı test
+        env: { TZ: Europe/Istanbul }
+        run: |
+          A="build/Uyy Çentuğum!.app/Contents/MacOS/Centik"; mkdir -p out
+          run() { "$@" > "out/$N.txt" 2>&1 & P=$!; for _ in $(seq "$S"); do kill -0 $P 2> /dev/null || return 0; sleep 1; done; echo "süre doldu" >> "out/$N.txt"; kill $P; }
+          N=ekran-1 S=100 run "$A" --snapshot "$PWD/out"
+          N=ekran-2 S=100 run "$A" --snapshot "$PWD/out" new
+          N=canli S=240 run "$A" --livetest
+          tail -n 200 out/*.txt
+      - name: Görüntüleri dala koy
+        if: always()
+        run: |
+          cd out && git init -q -b ekranlar && git add -A
+          git -c user.name=github-actions -c user.email=41898282+github-actions[bot]@users.noreply.github.com commit -qm "Ekran görüntüleri"
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" ekranlar

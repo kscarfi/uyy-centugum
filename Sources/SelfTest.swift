@@ -1,4 +1,5 @@
-import Foundation
+import AppKit
+import CryptoKit
 
 /// `Centik --selftest`: checks reading of the Claude limits text.
 enum SelfTest {
@@ -75,7 +76,72 @@ enum SelfTest {
         let on = CodeAlerts.merged(mine, adding: true)!, stops = (on["hooks"] as! [String: Any])["Stop"] as! [[String: Any]]
         check("hooks: the user's own stay, ours come and go cleanly", stops.count == 2 && same(CodeAlerts.merged(on, adding: true), on) && same(CodeAlerts.merged(on, adding: false), mine) && same(CodeAlerts.merged(CodeAlerts.merged([:], adding: true)!, adding: false), [:]))
         check("hooks: an unexpected file is left alone", CodeAlerts.merged(["hooks": "x"], adding: true) == nil && CodeAlerts.merged(["hooks": ["Stop": 1]], adding: true) == nil)
+        // Sums and units
+        func calc(_ s: String) -> String? { Calc.answer(s)?.title }
+        let sums: [(String, String?)] = [("1250 * 1,20", "1.500"), ("%18 / 4500", "810"), ("4500 %18", "810"), ("4500'ün %18'i", "810"), ("4500 + %18", "5.310"), ("4500 - %18", "3.690"), ("4500 * %18", "810"),
+            ("1.250,50 + 1", "1.251,5"), ("1.5 * 2", "3"), ("2 + 3 * 4", "14"), ("(2 + 3) * 4", "20"), ("-3 + 5", "2"), ("2^10", "1.024"), ("10 / 4 =", "2,5"), ("1/0", nil), ("2 +", nil), ("42", nil), ("0532 000 00 00", nil), ("2026-12-31", nil), ("31/12/2026", nil), ("c++ 11", nil), ("hesap", nil),
+            ("5 mil km", "8,0467 km"), ("5 mil kaç km", "8,0467 km"), ("100 f", "37,7778 °C"), ("-40 c f", "-40 °F"), ("10 inç cm", "25,4 cm"), ("70 kg lb", "154,3236 lb"), ("90 dk saat", "1,5 saat"), ("25 dk", nil), ("5 m", nil), ("5 kg km", nil), ("2 dönüm m2", "2.000 m²")]
+        for (q, want) in sums { let got = calc(q); check("calc: \(q) = \(got ?? "-")", got == want) }
+        check("calc: the copy has no grouping dots", Calc.answer("1250 * 1000")?.copy == "1250000")
+        // What search learns
+        var h = Habits()
+        check("habits: nothing learned, no bonus", h.bonus("app:/a", query: "f", now: now) == 0)
+        h.chose("app:/Figma.app", query: "fig", now: now); h.chose("clip:1", query: "f", now: now)
+        check("habits: the choice comes first for the same letters", h.bonus("app:/Figma.app", query: "f", now: now) > 14 && h.bonus("app:/Finder.app", query: "f", now: now) == 0)
+        check("habits: copied things are never remembered", h.picks.count == 1 && !h.typed.values.contains("clip:1"))
+        check("habits: old habits fade", h.bonus("app:/Figma.app", query: "x", now: now + 120 * 86400) == 0 && h.favourites(now) == ["app:/Figma.app"])
+        // Emoji
+        check("emoji: the Turkish list is in the app (\(Emoji.all.count))", Emoji.all.count > 1500)
+        check("emoji: kalp, onay", Emoji.find("kalp").contains { $0.0.char == "❤️" } && Emoji.find("onay").contains { $0.0.char == "✅" } && Emoji.find("ka").isEmpty && Emoji.find("emoji kalp").count > 8)
+        // Quitting
+        check("quit: how it can be said", Search.quit("kapat slack") == .some("slack") && Search.quit("slack'i kapat") == .some("slack") && Search.quit("hepsini kapat") == .all && Search.quit("kapat") == .some("") && Search.quit("kapatma") == nil && Search.quit("slack") == nil)
+        // Files
+        check("files: hidden, library and app contents are left out", FileFinder.wanted("/Users/a/Documents/x.pdf") && !["/Users/a/.git/x", "/Users/a/Library/x", "/Users/a/p/node_modules/x", "/Users/a/B.app/x"].contains(where: FileFinder.wanted))
+        check("files: odd characters are safe", FileFinder.predicate("a* \"b\" 100%").predicateFormat.contains("LIKE"))
+        check("files: where they are", Search.place(NSHomeDirectory() + "/Documents/Teklif/a.pdf") == "Belgeler › Teklif" && Search.place(NSHomeDirectory() + "/a.pdf") == "Ev klasörü")
+        let dl = [("eski.pdf", 1.0), ("yeni.zip", 3), ("yarim.crdownload", 9), (".gizli", 8), ("orta.png", 2)].map { (url: URL(fileURLWithPath: "/d/" + $0.0), added: now + $0.1) }
+        check("downloads: newest first, unfinished ones left out", Downloads.newest(dl).map(\.lastPathComponent) == ["yeni.zip", "orta.png", "eski.pdf"])
+        // Clipboard filters
+        let cs = [Clip(kind: .image, source: "a", hash: "1"), Clip(kind: .files, paths: ["/x/a.PNG"], source: "b", hash: "2"), Clip(kind: .files, paths: ["/x/a.pdf"], hash: "3"), Clip(kind: .link, text: "https://a.com", source: "a", hash: "4")]
+        check("filter: pictures, links, one app", cs.filter(Clipboard.Filter.kind(.image).takes).count == 2 && cs.filter(Clipboard.Filter.kind(.link).takes).count == 1 && cs.filter(Clipboard.Filter.app("a").takes).count == 2)
+        // Devices
+        typealias N = Devices.News
+        let mouse = N(icon: "m", name: "MX Master", on: true), screen = N(icon: "d", name: "VG2448", on: true); var off = mouse; off.on = false
+        check("devices: words", screen.words == "bağlandı" && off.words == "bağlantısı kesildi")
+        check("devices: gone and back at once is not news", Devices.digest([off, mouse]).isEmpty && Devices.digest([mouse, mouse]) == [mouse] && Devices.digest([screen, mouse]).count == 2)
+        let many = Devices.digest([screen, mouse, N(icon: "k", name: "K380", on: true), N(icon: "h", name: "AirPods", on: true)])
+        check("devices: a dock is one line", many.count == 1 && many[0].words == "ve 3 aygıt daha bağlandı")
+        check("devices: a loose cable is not repeated for ever", Devices.tooOften((0..<6).map { now - Double($0) }, now: now) && !Devices.tooOften([now, now - 700], now: now))
+        check("devices: what counts as one", Devices.input(name: "MX Master 3", page: 1, usage: 2, transport: "Bluetooth Low Energy", builtIn: false) == "computermouse.fill" && Devices.input(name: "Apple Internal Keyboard / Trackpad", page: 1, usage: 6, transport: "SPI", builtIn: true) == nil && Devices.input(name: "Webcam", page: 12, usage: 1, transport: "USB", builtIn: false) == nil)
+        // Claude limits
+        func lim(_ p: Int) -> [Claude.Limit] { [.init(raw: "Current session", percent: p, resets: nil, resetText: nil)] }
+        var told = Set<String>(), said: [[String]] = []
+        for p in [50, 81, 85, 100, 100, 3, 10] { let r = Claude.news(lim(p), told: told); told = r.told; said.append(r.say) }
+        check("limits: said once at 80, when full and when back (\(said))", said == [[], ["5 saatlik oturum %81 doldu"], [], ["5 saatlik oturum doldu"], [], ["5 saatlik oturum yenilendi"], []])
+        // Strips
+        check("strips: names stay different", Settings.stripName(" İş ", among: ["İş"]) == "İş 2" && Settings.stripName("", among: []) == "Yeni Şerit")
+        // Updates
+        check("update: versions compare as numbers", Updates.newer("2.10", than: "2.9") && !Updates.newer("2.3", than: "2.3") && !Updates.newer("2.2", than: "2.3"))
+        func feed(_ url: String, _ digest: String) -> Data { Data(#"{"tag_name":"v2.4","draft":false,"prerelease":false,"body":"n","assets":[{"name":"U.dmg","size":5,"browser_download_url":"\#(url)"\#(digest)}]}"#.utf8) }
+        let good = "https://github.com/kscarfi/uyy-centugum/releases/download/v2.4/U.dmg"
+        check("update: read from the release page", Updates.parse(feed(good, #","digest":"sha256:AB12""#)).map { $0.version == "2.4" && $0.sha256 == "ab12" } == true)
+        check("update: nothing without a checksum or from elsewhere", Updates.parse(feed(good, "")) == nil && Updates.parse(feed("https://example.com/U.dmg", #","digest":"sha256:ab""#)) == nil && Updates.parse(Data("x".utf8)) == nil)
+        if let dmg = ProcessInfo.processInfo.environment["CENTIK_DMG"] { replaceTest(URL(fileURLWithPath: dmg), check) }
         return failed
+    }
+
+    /// Installs the finished DMG over a copy of this app, the way an update does.
+    private static func replaceTest(_ dmg: URL, _ check: (String, Bool) -> Void) {
+        let fm = FileManager.default, dir = fm.temporaryDirectory.appendingPathComponent("centik-guncelle-\(UUID().uuidString)"), app = dir.appendingPathComponent("Uyy Çentuğum!.app")
+        try? fm.createDirectory(at: dir, withIntermediateDirectories: true)
+        defer { try? fm.removeItem(at: dir) }
+        guard (try? fm.copyItem(at: Bundle.main.bundleURL, to: app)) != nil, let d = try? Data(contentsOf: dmg) else { check("update: test files ready", false); return }
+        let sha = SHA256.hash(data: d).map { String(format: "%02x", $0) }.joined(), extra = app.appendingPathComponent("Contents/eski.txt")
+        try? Data("x".utf8).write(to: extra)
+        check("update: a damaged download is refused", Updates.replace(app, from: dmg, expecting: Updates.version, sha256: String(repeating: "0", count: 64)) == .damaged && fm.fileExists(atPath: extra.path))
+        check("update: another version is refused", Updates.replace(app, from: dmg, expecting: "9.9", sha256: sha) == .damaged && fm.fileExists(atPath: extra.path))
+        let r = Updates.replace(app, from: dmg, expecting: Updates.version, sha256: sha)
+        check("update: the new app takes the old one's place (\(String(describing: r)))", r == nil && !fm.fileExists(atPath: extra.path) && Bundle(url: app)?.bundleIdentifier == Bundle.main.bundleIdentifier)
     }
 }
 

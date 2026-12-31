@@ -138,7 +138,7 @@ final class Snapper: ObservableObject {
         if shown {
             if p.y < f.maxY - 240 || abs(p.x - f.midX) > 420 { hide(); return }
             let t = spots.first { $0.1.insetBy(dx: -4, dy: -8).contains(p) }?.0
-            if t != target { target = t; preview(); if t != nil { NSHapticFeedbackManager.defaultPerformer.perform(.alignment, performanceTime: .now) } }
+            if t != target { target = t; preview(); if t != nil { Haptic.tap() } }
             return
         }
         guard !decided, p.y > f.maxY - 150, abs(p.x - f.midX) < 260 else { return }
@@ -359,7 +359,12 @@ struct SpacePane: View {
     @State private var off: Set<String> = []     // apps left out
     @State private var pages: Set<String> = []   // tabs taken in
     @State private var hideOthers = false
-    @State private var trusted = Access.trusted()
+    @ObservedObject private var permission = Permission.shared
+    #if DEV
+    private var trusted: Bool { Self.sample != nil || permission.granted }
+    #else
+    private var trusted: Bool { permission.granted }
+    #endif
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
@@ -372,7 +377,7 @@ struct SpacePane: View {
                 Field(label: "Ad, örneğin Tasarım", text: $model.draftName).frame(width: 240)
                 if !trusted {
                     Text("Pencere yerleri için izin gerekiyor.").font(.callout).foregroundStyle(Theme.warn).lineLimit(1)
-                    Button("İzin Ver") { Access.ask("Pencere yerleri"); Access.openSettings() }.buttonStyle(PillButton())
+                    Button(permission.waiting ? "Bekleniyor" : "İzin Ver") { permission.request(open: true) }.buttonStyle(PillButton())
                 }
             }
             HStack(alignment: .top, spacing: 10) {
@@ -388,7 +393,7 @@ struct SpacePane: View {
             }
         }
         .onAppear(perform: load)
-        .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in refresh() }
+        .onChange(of: permission.granted) { items = Space.capture() }
     }
     private func column<C: View>(_ title: String, @ViewBuilder _ c: () -> C) -> some View {
         let body = c()
@@ -401,7 +406,7 @@ struct SpacePane: View {
     }
     private func load() {
         #if DEV
-        if let s = Self.sample { items = s; tabs = (try? Chrome.sample?.get()) ?? []; trusted = true; model.draftName = "Tasarım"; pages = Set(tabs.prefix(2).map(\.url)); return }
+        if let s = Self.sample { items = s; tabs = (try? Chrome.sample?.get()) ?? []; model.draftName = "Tasarım"; pages = Set(tabs.prefix(2).map(\.url)); return }
         #endif
         items = Space.capture()
         if let p = Settings.shared.pins.first(where: { $0.target == id }), let s = p.space {
@@ -409,7 +414,6 @@ struct SpacePane: View {
         }
         if Chrome.running { Chrome.tabs { if case .success(let t) = $0 { tabs = t } } }
     }
-    private func refresh() { let t = Access.trusted(); if t != trusted { trusted = t; items = Space.capture() } }
     private func save() {
         let s = Space(apps: items.filter { !off.contains($0.id) }, tabs: tabs.map(\.url).filter(pages.contains), hideOthers: hideOthers), st = Settings.shared
         let name = model.draftName.trimmingCharacters(in: .whitespacesAndNewlines)

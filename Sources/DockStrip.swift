@@ -2,7 +2,7 @@ import SwiftUI
 import UniformTypeIdentifiers
 
 /// Screens that take the place of the tabs for a while.
-enum AddKind: Hashable { case tabs, whatsapp, rename(String), search, note, snippet(UUID?), space(String?), selection }
+enum AddKind: Hashable { case tabs, whatsapp, rename(String), search, note, snippet(UUID?), space(String?), selection, strip(UUID?) }
 
 struct PinIcon: View {
     let pin: Pin
@@ -16,11 +16,16 @@ struct PinIcon: View {
             // Same optical size as an app icon, which has a margin of its own.
             badged(tile { if let i = dock.icon(pin) { Image(nsImage: i).resizable().interpolation(.high).aspectRatio(contentMode: .fit).padding(i.size.width < 64 ? size * 0.16 : 0) } else { letter } })
         case .whatsapp:
-            ZStack(alignment: .bottomTrailing) {
-                Circle().fill(LinearGradient(colors: [Color(white: 0.72), Color(white: 0.5)], startPoint: .top, endPoint: .bottom))
-                    .overlay(letter).frame(width: size * 0.82, height: size * 0.82).frame(width: size, height: size)
-                Image(systemName: "message.fill").font(.system(size: size * 0.2, weight: .bold)).foregroundStyle(.white)
-                    .frame(width: size * 0.38, height: size * 0.38).background(Circle().fill(Color(red: 0.13, green: 0.68, blue: 0.33)))
+            // WhatsApp's own mark on a tile like every other icon; the chat's initials tell them apart.
+            let r = RoundedRectangle(cornerRadius: size * 0.19, style: .continuous)
+            ZStack {
+                r.fill(LinearGradient(colors: [Color(red: 0.36, green: 0.93, blue: 0.50), Color(red: 0.07, green: 0.71, blue: 0.29)], startPoint: .top, endPoint: .bottom))
+                Glyph(Brand.whatsapp.rawValue, size: size * 0.48).foregroundStyle(.white)
+            }
+            .frame(width: size * 0.82, height: size * 0.82)
+            .overlay(alignment: .bottomTrailing) {
+                Text(initials).font(.system(size: size * 0.2, weight: .bold, design: .rounded)).foregroundStyle(.white).padding(.horizontal, size * 0.05)
+                    .frame(minWidth: size * 0.34, minHeight: size * 0.34).background(Capsule().fill(Color(white: 0.2))).overlay(Capsule().strokeBorder(.white.opacity(0.25), lineWidth: 0.5)).offset(x: size * 0.08, y: size * 0.07)
             }
             .frame(width: size, height: size)
         case .space:
@@ -108,6 +113,8 @@ struct DockStrip: View {
     @State private var hovered: String?
     @State private var gap: Int? // where something dragged in would land
     @State private var receiver: String? // app that would open the dragged files
+    @State private var flash = 0 // says the strip's name for a moment after a change
+    @State private var naming = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private let barHeight: CGFloat = 54
@@ -128,6 +135,7 @@ struct DockStrip: View {
                     .frame(width: edge.right - edge.left, height: barHeight)
                     .position(x: (edge.left + edge.right) / 2, y: baseline - barHeight / 2)
                 // The tile being dragged out stays, unseen, because it owns the drag.
+                ZStack(alignment: .topLeading) {
                 ForEach(settings.pins) { p in
                     let i = slots[p.id] ?? 0
                     let at = layout.place(gap.map { i >= $0 ? i + 1 : i } ?? i, pointer: lens)
@@ -138,9 +146,17 @@ struct DockStrip: View {
                         .zIndex(at.scale)
                         .transition(reduceMotion ? .opacity : .pop)
                 }
+                }
+                .frame(width: g.size.width, height: g.size.height, alignment: .topLeading)
+                .id(settings.stripID).transition(reduceMotion ? .opacity : .slide(settings.stripDirection))
                 addButton.position(x: edge.right - DockLayout.plus / 2 - 2, y: baseline - barHeight / 2)
                 Rectangle().fill(.white.opacity(0.18)).frame(width: 1, height: 28).position(x: edge.right - DockLayout.plus - 2, y: baseline - barHeight / 2)
-                if shown.isEmpty, gap == nil {
+                if settings.strips.count > 1 { pages.position(x: g.size.width / 2, y: baseline + 8) }
+                if naming {
+                    Text(settings.strips[settings.stripIndex].name).font(.callout.weight(.semibold)).padding(.horizontal, 11).padding(.vertical, 4)
+                        .background(Capsule().fill(Color(white: 0.22))).overlay(Capsule().strokeBorder(.white.opacity(0.12))).fixedSize()
+                        .position(x: g.size.width / 2, y: baseline - barHeight - 8).transition(.pop).allowsHitTesting(false).zIndex(9)
+                } else if shown.isEmpty, gap == nil {
                     Text("Uygulama, sekme ya da sohbet ekle").font(.callout).foregroundStyle(Theme.secondary).fixedSize()
                         .position(x: g.size.width / 2, y: baseline - barHeight - 8)
                 }
@@ -165,8 +181,28 @@ struct DockStrip: View {
         .onReceive(NotificationCenter.default.publisher(for: .init("sample"))) { _ in pointer = Self.sample.pointer; model.adding = Self.sample.adding }
         #endif
         .animation(reduceMotion ? Motion.calm : .spring(duration: 0.32, bounce: 0.22), value: settings.pins)
+        .animation(Motion.tab, value: settings.stripID)
+        .animation(Motion.quick, value: naming)
+        .onChange(of: settings.stripID) {
+            pointer = nil; naming = true; flash += 1
+            let mine = flash
+            DispatchQueue.main.asyncAfter(deadline: .now() + 1.1) { if flash == mine { naming = false } }
+        }
         .animation(reduceMotion ? Motion.calm : .spring(duration: 0.32, bounce: 0.22), value: leaving)
         .animation(reduceMotion ? Motion.calm : .spring(duration: 0.28, bounce: 0.2), value: gap)
+    }
+
+    /// Page dots, as under the apps on an iPhone.
+    private var pages: some View {
+        HStack(spacing: 0) {
+            ForEach(settings.strips) { s in
+                Button { settings.show(s.id) } label: {
+                    Circle().fill(.white.opacity(s.id == settings.stripID ? 0.9 : 0.3)).frame(width: 6, height: 6).frame(width: 15, height: 14).contentShape(Rectangle())
+                }
+                .buttonStyle(.plain).help(s.name).accessibilityLabel("\(s.name) şeridi").accessibilityAddTraits(s.id == settings.stripID ? .isSelected : [])
+            }
+        }
+        .fixedSize()
     }
 
     private func tile(_ p: Pin, index: Int, icon: CGFloat, scale: CGFloat, layout: DockLayout, height: CGFloat) -> some View {
@@ -214,6 +250,7 @@ struct DockStrip: View {
         if p.kind == .tab { Button("Adresi Kopyala") { NSPasteboard.general.clearContents(); NSPasteboard.general.setString(p.target, forType: .string) } }
         if p.kind == .space { Button("Şu Anki Düzenle Güncelle…") { model.adding = .space(p.target) } }
         Button("Yeniden Adlandır…") { model.adding = .rename(p.id) }
+        if settings.strips.count > 1 { Menu("Şuraya Taşı") { ForEach(settings.strips.filter { $0.id != settings.stripID }) { s in Button(s.name) { settings.move(p, toStrip: s.id) } } } }
         Divider()
         Button("Sola Taşı") { settings.move(p, by: -1) }.disabled(settings.pins.first?.id == p.id)
         Button("Sağa Taşı") { settings.move(p, by: 1) }.disabled(settings.pins.last?.id == p.id)
@@ -233,8 +270,17 @@ struct DockStrip: View {
         Menu {
             Button { Notches.shared.pickApps(multiple: true) { settings.addApps($0) } } label: { Label("Uygulama…", systemImage: "app") }
             Button { model.adding = .tabs } label: { Label("Açık Chrome Sekmesi…", systemImage: "macwindow") }.disabled(Chrome.url == nil)
-            Button { model.adding = .whatsapp } label: { Label("WhatsApp Sohbeti…", systemImage: "message") }
+            Button { model.adding = .whatsapp } label: { Label { Text("WhatsApp Sohbeti…") } icon: { Image(nsImage: Brand.whatsapp.menuImage) } }
             Button { model.adding = .space(nil) } label: { Label("Çalışma Alanı…", systemImage: "rectangle.3.group") }
+            Divider()
+            if settings.strips.count > 1 {
+                Picker("Şerit", selection: Binding(get: { settings.stripID }, set: { settings.show($0) })) { ForEach(settings.strips) { Text($0.name).tag($0.id) } }.pickerStyle(.inline)
+            }
+            Button { model.adding = .strip(nil) } label: { Label("Yeni Şerit…", systemImage: "square.stack") }
+            if settings.strips.count > 1 {
+                Button("Bu Şeridi Yeniden Adlandır…") { model.adding = .strip(settings.stripID) }
+                Button("Bu Şeridi Sil") { settings.removeStrip(settings.stripID) }
+            }
         } label: {
             Image(systemName: "plus").font(.system(size: 15, weight: .medium))
         }
@@ -328,13 +374,15 @@ struct AddPane: View {
             switch kind {
             case .tabs: chooser
             case .whatsapp: chat
-            case .rename(let id): rename(id)
+            case .rename(let id): rename { settings.rename(id, to: name) }
+            case .strip(let id): rename { if let id { settings.renameStrip(id, to: name) } else { settings.addStrip(name) } }
             default: EmptyView()
             }
         }
         .onChange(of: kind, initial: true) {
             if kind == .tabs { load() }
             if case .rename(let id) = kind { model.draftName = settings.pins.first { $0.id == id }?.name ?? "" }
+            if case .strip(let id?) = kind { model.draftName = settings.strips.first { $0.id == id }?.name ?? "" }
         }
     }
 
@@ -343,17 +391,19 @@ struct AddPane: View {
         case .tabs: "Chrome Sekmesi Sabitle"
         case .whatsapp: "WhatsApp Sohbeti Sabitle"
         case .rename: "Yeniden Adlandır"
+        case .strip(let id): id == nil ? "Yeni Şerit" : "Şeridi Yeniden Adlandır"
         default: ""
         }
     }
 
-    private func rename(_ id: String) -> some View {
+    private func rename(_ save: @escaping () -> Void) -> some View {
         VStack(alignment: .leading, spacing: 10) {
-            Labeled("Ad") { Field(label: "Ad", text: $model.draftName) }.frame(width: 320)
+            Labeled("Ad") { Field(label: kind == .strip(nil) ? "İş, Kişisel, Okul" : "Ad", text: $model.draftName) }.frame(width: 320)
+            if case .strip = kind { Text("Şeridin üstünde iki parmakla yana kaydırınca ya da alttaki noktalara tıklayınca şeritler arasında geçersin.").font(.callout).foregroundStyle(Theme.secondary) }
             Spacer(minLength: 0)
             HStack {
                 Spacer()
-                Button("Kaydet") { settings.rename(id, to: name); done() }.buttonStyle(PillButton(prominent: true)).disabled(name.trimmingCharacters(in: .whitespaces).isEmpty).keyboardShortcut(.defaultAction)
+                Button("Kaydet") { save(); done() }.buttonStyle(PillButton(prominent: true)).disabled(name.trimmingCharacters(in: .whitespaces).isEmpty).keyboardShortcut(.defaultAction)
             }
         }
     }
