@@ -62,6 +62,8 @@ final class Permission: ObservableObject {
     func request(open: Bool = false) {
         check()
         guard !granted else { return }
+        // Already asked: removing the entry again could undo the switch the user is on.
+        guard !waiting else { if open { Access.openSettings() }; return }
         waiting = true
         timer?.invalidate()
         var left = 300
